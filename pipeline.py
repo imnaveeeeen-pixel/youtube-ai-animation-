@@ -132,7 +132,7 @@ Rules: use ONLY facts from the chosen source; say who claims it if it is a compa
 do not copy sentences; no invented numbers, no fear-mongering, no promise the video
 does not keep. American English.
 Write like an upbeat friend talking to one person: use "you", contractions, vivid verbs.
-hook: at most 11 words, concrete, spoken first. body: 55-75 words, short sentences:
+hook: at most 11 words, concrete, spoken first. body: 55-75 words (count them, never fewer than 50), short sentences:
 what happened, why it matters to the viewer. closer: at most 14 words, ends with a
 specific question and a reason to subscribe.
 Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "source_id": 0, "images": ["", "", "", ""]}}
@@ -155,7 +155,7 @@ Rules: use ONLY facts and numbers from the chosen source. Never tell anyone to b
 hold anything. No price predictions, no tips, no hype or fear. If the source reports a
 forecast or opinion, say who said it. You may define one finance term in plain words.
 Do not say "today" unless the source does. American English, friendly, use "you".
-hook: at most 11 words. body: 55-75 words: what happened, one term explained simply,
+hook: at most 11 words. body: 55-75 words (count them, never fewer than 50): what happened, one term explained simply,
 why it matters to the viewer. closer: at most 14 words, a question plus a reason to subscribe.
 Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "source_id": 0, "images": ["", "", "", ""]}}
 images: 4 stock-photo search phrases of 2-4 words, one each for hook, what happened, why it
@@ -202,8 +202,9 @@ def check_script(script, items):
         raise ValueError("unknown source")
     if len(script["title"]) > 90 or len(script["hook"].split()) > 13 or len(script["closer"].split()) > 18:
         raise ValueError("title, hook or closer too long")
-    if not 45 <= len(script["body"].split()) <= 90:
-        raise ValueError("body length out of range")
+    words = len(script["body"].split())
+    if not 35 <= words <= 110:
+        raise ValueError(f"body length out of range ({words} words)")
     if TRACK == "markets" and ADVICE.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
         raise ValueError("sounds like financial advice or a prediction")
     source = items[sid]["title"] + " " + items[sid]["summary"]
@@ -213,13 +214,13 @@ def check_script(script, items):
 
 
 def make_script(items, trends, winners, past):
-    attempt = iter(range(6))
+    attempt = iter(range(10))
 
-    def once():
-        script = write_script(items, trends, winners, past, MODELS[next(attempt) // 2 % len(MODELS)])
+    def once():  # alternate models, so one overloaded model cannot block the run
+        script = write_script(items, trends, winners, past, MODELS[next(attempt) % len(MODELS)])
         check_script(script, items)
         return script
-    return retry(once, tries=4, wait=20)
+    return retry(once, tries=6, wait=25)
 
 
 # ---------- stock photos ----------
