@@ -17,10 +17,10 @@ and one GitHub repository.
 6c. **Stock photos**: create a free key at pexels.com/api and save it as the secret
    PEXELS_API_KEY. Without it, videos use animated backgrounds.
 7. **GitHub**: new private repository. Add `pipeline.py`, `visuals.py`, `requirements.txt` and
-   `.github/workflows/ai-channel.yml` and `markets-channel.yml`. Never upload `client_secret.json`.
+   `.github/workflows/ai-shorts.yml`, `ai-long.yml` and `markets-channel.yml`. Never upload `client_secret.json`.
 8. Repo Settings > Secrets and variables > Actions: add GEMINI_API_KEY, YT_CLIENT_ID,
    YT_CLIENT_SECRET, YT_REFRESH_TOKEN_AI, YT_REFRESH_TOKEN_MARKETS.
-9. Actions tab: run ai-channel, then markets-channel. Check each log says the right channel name. In YouTube Studio check the video is
+9. Actions tab: run ai-shorts, ai-long, then markets-channel. Check each log says the right channel name. In YouTube Studio check the video is
    scheduled, listen to it, and confirm it turns public at the set time.
 
 ## Settings

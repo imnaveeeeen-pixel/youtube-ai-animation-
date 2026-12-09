@@ -1,5 +1,6 @@
-"""Daily AI-news Short: news -> trend check -> script -> voice -> video -> scheduled upload.
+"""AI-news videos: news -> trend check -> script -> voice -> video -> scheduled upload.
 
+FORMAT=short (default) one Short; FORMAT=long a 5-minute widescreen roundup (AI track only).
 python pipeline.py            live run
 python pipeline.py --sample   offline render test (no keys, no network, no upload)
 """
@@ -17,7 +18,17 @@ FEEDS = [
     "https://huggingface.co/blog/feed.xml",
     "https://techcrunch.com/category/artificial-intelligence/feed/",
     "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    "https://arstechnica.com/ai/feed/",
+    "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+    "https://venturebeat.com/category/ai/feed/",
+    "https://www.wired.com/feed/tag/ai/latest/rss",
+    "https://blogs.nvidia.com/feed/",
 ]
+OUTLETS = {"openai.com": "OpenAI", "blog.google": "Google", "huggingface.co": "Hugging Face",
+           "techcrunch.com": "TechCrunch", "theverge.com": "The Verge", "arstechnica.com": "Ars Technica",
+           "technologyreview.com": "MIT Technology Review", "venturebeat.com": "VentureBeat",
+           "wired.com": "Wired", "nvidia.com": "NVIDIA", "cnbc.com": "CNBC",
+           "federalreserve.gov": "the Federal Reserve", "marketwatch.com": "MarketWatch"}
 TRACK = os.getenv("TRACK") or "ai"
 if TRACK == "markets":
     FEEDS = [
@@ -31,9 +42,27 @@ elif TRACK != "ai":
     raise SystemExit(f"unknown TRACK: {TRACK}")
 VOICE = os.getenv("VOICE") or "am_michael"
 MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest"]
-PUBLISH_HOUR_ET = int(os.getenv("PUBLISH_HOUR_ET") or (18 if TRACK == "markets" else 12))
+FORMAT = os.getenv("FORMAT") or "short"
+if FORMAT not in ("short", "long") or (FORMAT == "long" and TRACK != "ai"):
+    raise SystemExit("FORMAT must be short, or long on the ai track")
+ET = ZoneInfo("America/New_York")
+SLOT = os.getenv("SLOT") or ("am" if datetime.now(ET).hour < 13 else "pm")  # two Shorts a day
+if os.getenv("PUBLISH_HOUR_ET"):
+    PUBLISH_HOUR_ET = int(os.environ["PUBLISH_HOUR_ET"])
+elif TRACK == "markets":
+    PUBLISH_HOUR_ET = 18
+elif FORMAT == "long":
+    PUBLISH_HOUR_ET = 14
+else:
+    PUBLISH_HOUR_ET = 9 if SLOT == "am" else 17
 OUT = Path("out")
 HISTORY = Path(f"state/history_{TRACK}.json")
+
+
+def outlet(link):
+    from urllib.parse import urlparse
+    host = urlparse(link).hostname or ""
+    return next((name for domain, name in OUTLETS.items() if host == domain or host.endswith("." + domain)), "")
 
 
 def retry(fn, tries=3, wait=20):
@@ -66,7 +95,7 @@ def save_history(history):
 # ---------- research ----------
 def fetch_news(seen):
     import feedparser, requests
-    items, cutoff = [], time.time() - (24 if TRACK == "markets" else 48) * 3600
+    items, cutoff = [], time.time() - (24 if TRACK == "markets" else 72 if FORMAT == "long" else 48) * 3600
     for url in FEEDS:
         try:  # one broken feed must never stop the run
             r = requests.get(url, timeout=30, headers={"User-Agent": "ai-news-bot/1.0"})
@@ -78,9 +107,9 @@ def fetch_news(seen):
                 if not (stamp and link and title) or calendar.timegm(stamp) < cutoff or link in seen:
                     continue
                 summary = html.unescape(re.sub("<[^>]+>", " ", e.get("summary", "")))
-                items.append({"title": title, "link": link, "summary": summary[:900]})
+                items.append({"title": title, "link": link, "summary": summary[:900], "outlet": outlet(link)})
                 count += 1
-                if count == 5:
+                if count == (4 if FORMAT == "long" else 5):
                     break
         except Exception as e:
             print("feed skipped:", url, e)
@@ -103,7 +132,7 @@ def research(history):
         return trends, winners
     try:
         since = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        found = youtube_get("search", part="snippet", q="stock market today" if TRACK == "markets" else "AI news", type="video", videoDuration="short",
+        found = youtube_get("search", part="snippet", q="stock market today" if TRACK == "markets" else "AI news", type="video", videoDuration="medium" if FORMAT == "long" else "short",
                             order="viewCount", regionCode="US", relevanceLanguage="en",
                             publishedAfter=since, maxResults=25)
         ids = ",".join(x["id"]["videoId"] for x in found.get("items", []))
@@ -168,6 +197,28 @@ RECENT_TITLES (do not repeat their pattern): {past}
 SOURCES:
 {sources}"""
 
+LONG_PROMPT = """You write a 5-minute YouTube news roundup about AI for a US audience, read aloud by a
+friendly host. Choose 5 DIFFERENT stories from SOURCES (prefer different outlets) that matter most to
+ordinary people's jobs, money, phones, school or safety, with the biggest story first. TRENDS shows what
+viewers watch now: use it for topic and title style, never as facts, never copy a title.
+OUR_BEST lists our own most viewed titles: lean toward what worked.
+Rules: use ONLY facts from each story's own source; say who claims it when it is a company claim;
+do not copy sentences; no invented numbers; never say how many stories there are; no fear-mongering;
+no promise the video does not keep. American English, upbeat friend talking to one person: "you",
+contractions, vivid verbs, short sentences. Do not read out web addresses.
+title: under 70 chars, specific and curious, true to the stories. intro: 40-60 words, a hook that teases
+the top two stories, no greeting fluff. For each story: headline (at most 8 words, shown on screen) and
+narration of 120-160 words (count them, never fewer than 110): what happened, why it matters to the
+viewer, one plain-words detail. outro: 30-45 words, a specific question for the comments and a reason to subscribe.
+Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "narration": ""}}], "outro": ""}}
+TRENDS:
+{trends}
+OUR_BEST:
+{winners}
+RECENT_TITLES (do not repeat their pattern): {past}
+SOURCES:
+{sources}"""
+
 ADVICE = re.compile(r"\b(you should (buy|sell|invest)|(buy|sell) (now|this|these|today|before)|guaranteed|"
                     r"can't lose|risk[- ]free|will (soar|skyrocket|crash|double|moon)|price target of mine|"
                     r"get rich)\b", re.I)
@@ -175,8 +226,8 @@ ADVICE = re.compile(r"\b(you should (buy|sell|invest)|(buy|sell) (now|this|these
 
 def write_script(items, trends, winners, past, model):
     import requests
-    sources = "\n".join(f"[{i}] {x['title']} - {x['summary']}" for i, x in enumerate(items))
-    prompt = (MARKETS_PROMPT if TRACK == "markets" else PROMPT).format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
+    sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}) {x['title']} - {x['summary']}" for i, x in enumerate(items))
+    prompt = (MARKETS_PROMPT if TRACK == "markets" else LONG_PROMPT if FORMAT == "long" else PROMPT).format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
                            past=past, sources=sources)
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -213,12 +264,44 @@ def check_script(script, items):
         raise ValueError(f"numbers not found in source: {used - numbers(source)}")
 
 
+def check_long(script, items):
+    """Same idea as check_script, for the roundup: every story must stay inside its own source."""
+    for key in ("title", "intro", "outro"):
+        if not isinstance(script.get(key), str) or not script[key].strip():
+            raise ValueError(f"missing {key}")
+    stories = script.get("stories")
+    if not isinstance(stories, list) or not 4 <= len(stories) <= 6:
+        raise ValueError("need 4 to 6 stories")
+    seen, allowed, total = set(), set(), len(script["intro"].split()) + len(script["outro"].split())
+    for s in stories:
+        if not isinstance(s, dict) or not all(isinstance(s.get(k), str) and s[k].strip() for k in ("headline", "narration")):
+            raise ValueError("story missing headline or narration")
+        sid = s.get("source_id")
+        if type(sid) is not int or not 0 <= sid < len(items) or sid in seen:
+            raise ValueError("unknown or repeated source")
+        seen.add(sid)
+        words = len(s["narration"].split())
+        if len(s["headline"].split()) > 10 or not 80 <= words <= 190:
+            raise ValueError(f"headline or narration length out of range ({words} words)")
+        source = items[sid]["title"] + " " + items[sid]["summary"]
+        if numbers(s["headline"] + " " + s["narration"]) - numbers(source):
+            raise ValueError("numbers not found in a story's source")
+        allowed |= numbers(source)
+        total += words
+    if len(script["title"]) > 90 or not 25 <= len(script["intro"].split()) <= 90 or not 15 <= len(script["outro"].split()) <= 70:
+        raise ValueError("title, intro or outro length out of range")
+    if not 650 <= total <= 1250:
+        raise ValueError(f"total length out of range ({total} words)")
+    if numbers(" ".join((script["title"], script["intro"], script["outro"]))) - allowed:
+        raise ValueError("numbers in intro, outro or title not found in sources")
+
+
 def make_script(items, trends, winners, past):
     attempt = iter(range(10))
 
     def once():  # alternate models, so one overloaded model cannot block the run
         script = write_script(items, trends, winners, past, MODELS[next(attempt) % len(MODELS)])
-        check_script(script, items)
+        (check_long if FORMAT == "long" else check_script)(script, items)
         return script
     return retry(once, tries=6, wait=25)
 
@@ -234,7 +317,7 @@ def fetch_photos(script):
     """One Pexels photo per scene. Any failure just means an animated background instead."""
     key = os.getenv("PEXELS_API_KEY")
     paths, credits, used = [None] * 4, [], set()
-    if not key:
+    if not key or FORMAT == "long":
         return paths, credits
     import requests
     from PIL import Image
@@ -260,7 +343,7 @@ def fetch_photos(script):
                     check.verify()
                 paths[i] = str(path)
                 used.add(photo["id"])
-                credits.append(f'{photo["photographer"]}: {photo["url"]}')
+                credits.append(photo["photographer"])
                 break
             except Exception as e:
                 print("photo skipped:", query, type(e).__name__)
@@ -309,6 +392,11 @@ def render(script, audio, words):
     import soundfile as sf
     OUT.mkdir(exist_ok=True)
     total = duration(audio)
+    if script.get("segs"):
+        if not 150 <= total <= 900:
+            raise ValueError(f"roundup is {total:.0f} seconds long")
+        import longform
+        return longform.render(script["segs"], audio, words, OUT)
     if total > 60:
         raise ValueError("video longer than 60 seconds")
     if not words:
@@ -359,7 +447,31 @@ def send(request):
     return response["id"]
 
 
-def upload(video, script, source_link):
+def stamp(seconds):
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
+def describe(script, source_name, marks):
+    """Plain text only: no links anywhere in the description."""
+    if script.get("segs"):
+        lines = [script["segs"][0]["text"], "", "In this video:"]
+        for seg, at in zip(script["segs"], marks):
+            lines.append(f"{stamp(at)} {'Intro' if seg['kind'] == 'intro' else 'Wrap-up' if seg['kind'] == 'outro' else seg['title']}")
+        outlets = sorted({s["outlet"] for s in script["segs"] if s["outlet"]})
+        lines += ["", "Stories are summarized from reporting by " + ", ".join(outlets) + "." if outlets else "",
+                  "Voice and visuals are made with AI and automation.", "", "#AI #AInews #ArtificialIntelligence"]
+        return "\n".join(lines)
+    text = script["hook"] + "\n\n"
+    if source_name:
+        text += f"Reported by {source_name}.\n"
+    text += "Voice and visuals are made with AI and automation."
+    if script.get("credits"):
+        text += "\nPhotos from Pexels."
+    return text + ("\nEducation only, not financial advice.\n#StockMarket #Finance #Shorts"
+                   if TRACK == "markets" else "\n#AI #AInews #Shorts")
+
+
+def upload(video, script, source_name="", marks=(), thumb=None):
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
@@ -368,21 +480,20 @@ def upload(video, script, source_link):
                         token_uri="https://oauth2.googleapis.com/token")
     clean = lambda s: s.replace("<", "").replace(">", "")
     body = {
-        "snippet": {"title": clean(script["title"])[:90],
-                    "description": clean(f"{script['hook']}\n\nSource: ") + source_link
-                                   + "\n\nMade with AI voice and automation."
-                                   + ("\nEducation only, not financial advice.\n#StockMarket #Finance #Shorts"
-                                      if TRACK == "markets" else "\n#AI #AInews #Shorts"),
+        "snippet": {"title": clean(script["title"])[:90], "description": clean(describe(script, source_name, marks)),
                     "categoryId": "27" if TRACK == "markets" else "28", "defaultLanguage": "en-US", "defaultAudioLanguage": "en-US"},
         "status": {"privacyStatus": "private", "publishAt": publish_time(datetime.now(timezone.utc)),
                    "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True},
     }
-    if script.get("credits"):
-        extra = "\n\nPhotos provided by Pexels: https://www.pexels.com\n" + "\n".join(script["credits"])
-        body["snippet"]["description"] += clean(extra)
     youtube = build("youtube", "v3", credentials=creds)
-    return send(youtube.videos().insert(part="snippet,status", body=body,
-                media_body=MediaFileUpload(str(video), chunksize=4 * 1024 * 1024, resumable=True)))
+    video_id = send(youtube.videos().insert(part="snippet,status", body=body,
+                    media_body=MediaFileUpload(str(video), chunksize=4 * 1024 * 1024, resumable=True)))
+    if thumb:  # needs a phone-verified channel; failing must never undo the upload
+        try:
+            youtube.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
+        except Exception as e:
+            print("thumbnail skipped:", type(e).__name__, e)
+    return video_id
 
 
 def sample():
@@ -400,25 +511,49 @@ def main():
     if "--sample" in sys.argv:
         return sample()
     history = load_history()
-    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
-    done = today if TRACK == "ai" else f"{today}:{TRACK}"
-    if done in history["dates"]:
-        return print("Already uploaded today.")
-    items = fetch_news(set(history["links"]))
-    if not items:
-        sys.exit("No fresh news from any feed.")  # fail loudly so GitHub emails you
+    now = datetime.now(ET)
+    today = now.date().isoformat()
+    if TRACK == "markets":
+        done = f"{today}:markets"
+    elif FORMAT == "long":
+        done = f"{today}:long"
+        if now.weekday() not in (0, 2, 4) and os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch":
+            return print("Not a roundup day (Mon, Wed, Fri).")
+    else:
+        done = f"{today}:{SLOT}"
+    if done in history["dates"] or (done == f"{today}:am" and today in history["dates"]):  # plain date = older format
+        return print("Already uploaded for this slot.")
+    key = "long_links" if FORMAT == "long" else "links"
+    items = fetch_news(set(history.get(key, [])))
+    if len(items) < (6 if FORMAT == "long" else 1):
+        sys.exit("Not enough fresh news from the feeds.")  # fail loudly so GitHub emails you
     trends, winners = research(history)
-    script = make_script(items, trends, winners, [v["title"] for v in history["videos"] if v.get("track", "ai") == TRACK][-7:])
+    kind = "long" if FORMAT == "long" else TRACK
+    past = [v["title"] for v in history["videos"] if v.get("track", "ai") == kind][-7:]
+    script = make_script(items, trends, winners, past)
     OUT.mkdir(exist_ok=True)
     audio = OUT / "voice.wav"
     script["track"] = TRACK
-    script["photos"], script["credits"] = fetch_photos(script)
-    words = speak(" ".join(script[k] for k in ("hook", "body", "closer")), audio)
-    link = items[script["source_id"]]["link"]
-    video_id = upload(render(script, audio, words), script, link)
+    marks, thumb, name = (), None, ""
+    if FORMAT == "long":
+        import longform
+        script["segs"] = longform.segments(script, items)
+        words = speak(" ".join(s["text"] for s in script["segs"]), audio)
+        marks = longform.starts(script["segs"], words)
+        used = [items[s["source_id"]]["link"] for s in script["stories"]]
+        try:
+            thumb = longform.thumbnail(script["title"], OUT)
+        except Exception as e:
+            print("thumbnail skipped:", type(e).__name__, e)
+    else:
+        script["photos"], script["credits"] = fetch_photos(script)
+        words = speak(" ".join(script[k] for k in ("hook", "body", "closer")), audio)
+        used = [items[script["source_id"]]["link"]]
+        name = items[script["source_id"]].get("outlet", "")
+    video_id = upload(render(script, audio, words), script, name, marks, thumb)
     history["dates"] = (history["dates"] + [done])[-120:]
-    history["links"] = (history["links"] + [link])[-300:]
-    history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": TRACK}])[-90:]
+    history[key] = (history.get(key, []) + used)[-300:]
+    history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind}])[-90:]
     save_history(history)
     print("Scheduled https://youtu.be/" + video_id)
 

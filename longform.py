@@ -1,0 +1,204 @@
+"""Widescreen roundup video (about 5 minutes): same stick-man presenter, one scene per story."""
+import math, subprocess
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+import visuals
+from visuals import THEMES, YELLOW, cube, ease_out, fit, font, stick_man
+
+W, H, FPS = 1280, 720, 24
+TRANSITION = 0.5
+POSE = [0, 1, 2, 3]  # stick-man poses cycle: wave, explain, think, point
+
+
+def segments(script, items):
+    """Intro, one segment per story, outro. Each has the exact text the voice will read."""
+    segs = [{"kind": "intro", "title": script["title"], "text": script["intro"], "outlet": ""}]
+    for n, s in enumerate(script["stories"], 1):
+        segs.append({"kind": "story", "n": n, "title": s["headline"], "text": s["narration"],
+                     "outlet": items[s["source_id"]].get("outlet", "")})
+    segs.append({"kind": "outro", "title": "See you next time", "text": script["outro"], "outlet": ""})
+    return segs
+
+
+def starts(segs, words):
+    marks, count = [], 0
+    for s in segs:
+        marks.append(words[min(count, len(words) - 1)][0])
+        count += len(s["text"].split())
+    return marks
+
+
+@lru_cache(maxsize=4)
+def background(i):
+    top, bottom = np.array(THEMES[i][1]), np.array(THEMES[i][2])
+    k = np.linspace(0, 1, H)[:, None]
+    column = (top * (1 - k) + bottom * k).astype(np.uint8)
+    return Image.fromarray(np.repeat(column[:, None, :], W, axis=1), "RGB")
+
+
+def scene(segs, k, t, since, group, active, talk):
+    seg = segs[k]
+    _, top, bottom, accent = THEMES[k % 4]
+    img = background(k % 4).copy()
+    d = ImageDraw.Draw(img)
+    for n in range(14):  # rotating light burst behind the presenter
+        a = n * math.pi / 7 + t * 0.3
+        d.polygon([(250, 430), (250 + 1100 * math.cos(a), 430 + 1100 * math.sin(a)),
+                   (250 + 1100 * math.cos(a + 0.1), 430 + 1100 * math.sin(a + 0.1))], fill=bottom)
+    d.rectangle((0, 600, W, H), fill=top)
+    for n in range(-6, 7):
+        d.line((250 + n * 30, 600, 250 + n * 170, H), fill=accent, width=2)
+    for n in range(6):  # drifting cubes
+        cube(d, 520 + (n * 137) % 700, 600 - ((n * 97 + t * (40 + n * 9)) % 560), 14 + n % 3 * 4, t * 1.5 + n, accent)
+
+    # presenter: drawn large on a crop, then shrunk back for smooth edges
+    rx, ry, rw, rh = 0, 190, 470, 520
+    canvas = img.crop((rx, ry, rx + rw, ry + rh)).resize((rw * 2, rh * 2), Image.BILINEAR)
+    enter = ease_out(since / 0.7)
+    jump = math.sin(min(max(since - 0.7, 0) / 0.45, 1) * math.pi) * 70
+    stick_man(canvas, POSE[k % 4] if seg["kind"] == "story" else (0 if seg["kind"] == "intro" else 3),
+              t, since, talk, rw - (1 - enter) * 700 + math.sin(t * 0.9) * 20, 480 - jump, accent,
+              (190, 225, 255), run=1 - enter)
+    img.paste(canvas.resize((rw, rh), Image.LANCZOS), (rx, ry))
+
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((480, 36, 1240, 560), 30, fill=(10, 10, 24), outline=accent, width=4)
+    pop = min(since / 0.3, 1)
+    label = ("AI NEWS ROUNDUP" if seg["kind"] == "intro" else "THANKS FOR WATCHING" if seg["kind"] == "outro"
+             else f"STORY {seg['n']} OF {len(segs) - 2}")
+    pill = font(30)
+    half = (pill.getlength(label) / 2 + 26) * pop
+    d.rounded_rectangle((860 - half, 62, 860 + half, 112), 25, fill=accent)
+    if pop == 1:
+        d.text((860, 87), label, font=pill, fill="black", anchor="mm")
+    f, lines = fit(seg["title"], 70 if seg["kind"] == "story" else 62, 690, 3 if seg["kind"] == "story" else 4)
+    y, n = (140 if seg["kind"] == "story" else 140 + (380 - len(lines) * int(f.size * 1.2)) // 2), 0
+    for line in lines:  # words drop in one after another
+        x = 860 - f.getlength(line) / 2
+        for word in line.split():
+            e = ease_out((since - 0.25 - n * 0.06) / 0.22)
+            if e > 0:
+                d.text((x, y - (1 - e) * 20), word, font=f, fill=accent if n % 5 == 4 else "white",
+                       stroke_width=3, stroke_fill="black")
+            x += f.getlength(word + " ")
+            n += 1
+        y += int(f.size * 1.2)
+    if seg["outlet"] and since > 0.8:
+        oy = y + 24
+        tag = font(30)
+        text = "via " + seg["outlet"]
+        wd = tag.getlength(text) / 2 + 24
+        d.rounded_rectangle((860 - wd, oy, 860 + wd, oy + 50), 25, outline=accent, width=3)
+        d.text((860, oy + 25), text, font=tag, fill=accent, anchor="mm")
+    stories = len(segs) - 2
+    for s in range(stories):  # progress dots
+        on = seg["kind"] == "story" and seg["n"] == s + 1
+        d.ellipse((860 - stories * 14 + s * 28 - 8, 548 - 8, 860 - stories * 14 + s * 28 + 8, 548 + 8),
+                  fill=accent if on else (70, 70, 90))
+    f, lines = fit(" ".join(group), 60, 1120, 1)
+    d.rounded_rectangle((60, 594, 1220, 690), 30, fill=(10, 10, 20), outline=accent, width=4)
+    x = 640 - f.getlength(lines[0]) / 2
+    for n, word in enumerate(lines[0].split()):
+        d.text((x, 612 - (8 if n == active else 0)), word, font=f, fill=YELLOW if n == active else "white")
+        x += f.getlength(word + " ")
+    return img
+
+
+def transition(old, new, kind, k):
+    k = k * k * (3 - 2 * k)
+    if kind % 3 == 0:  # whip slide
+        img = Image.new("RGB", (W, H))
+        img.paste(old, (int(-W * k), 0))
+        img.paste(new, (int(W * (1 - k)), 0))
+    elif kind % 3 == 1:  # zoom punch
+        z = 1 + 0.35 * (1 - k)
+        big = new.resize((int(W * z), int(H * z)), Image.BILINEAR)
+        left, top = (big.width - W) // 2, (big.height - H) // 2
+        img = Image.blend(old, big.crop((left, top, left + W, top + H)), k)
+    else:  # diagonal wipe with a bright edge
+        mask = Image.new("L", (W, H), 0)
+        edge = -300 + (W + 600) * k
+        ImageDraw.Draw(mask).polygon([(0, 0), (edge + 150, 0), (edge - 150, H), (0, H)], fill=255)
+        img = Image.composite(new, old, mask)
+        ImageDraw.Draw(img).line((edge + 150, 0, edge - 150, H), fill=YELLOW, width=14)
+    return img
+
+
+def loudness(samples, rate, total):
+    step = rate // FPS
+    levels = np.array([np.sqrt(np.mean(samples[i * step:(i + 1) * step] ** 2))
+                       if i * step < len(samples) else 0 for i in range(int(total * FPS) + 1)])
+    return np.clip(levels / (np.percentile(levels, 95) + 1e-9), 0, 1)
+
+
+def frames(segs, words, levels, total):
+    marks = starts(segs, words)
+    w = k = 0
+    last, talk = None, 0.0
+    for n in range(int(total * FPS)):
+        t = n / FPS
+        while w + 1 < len(words) and words[w + 1][0] <= t:
+            w += 1
+        while k + 1 < len(marks) and marks[k + 1] <= t:
+            k += 1
+        talk = talk * 0.35 + float(levels[n]) * 0.65
+        since = t - marks[k]
+        group = [x[1] for x in words[w // 3 * 3:w // 3 * 3 + 3]]
+        img = scene(segs, k, t, since if k else t, group, w % 3, talk)
+        if k and since < TRANSITION and last is not None:
+            img = transition(last, img, k - 1, since / TRANSITION)
+        else:
+            last = img
+        ImageDraw.Draw(img := img.copy()).rectangle((0, 0, int(W * t / total), 8), fill=YELLOW)
+        yield img
+
+
+def render(segs, audio, words, out):
+    import soundfile as sf
+    samples, rate = sf.read(str(audio), dtype="float32")
+    total = len(samples) / rate
+    mixed = out / "mixed.wav"
+    sf.write(str(mixed), visuals.add_whooshes(samples, rate, starts(segs, words)[1:]), rate)
+    final = out / "final.mp4"
+    ff = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+         "-r", str(FPS), "-i", "-", "-i", str(mixed), "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+         "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "160k",
+         "-ar", "48000", "-movflags", "+faststart", "-shortest", str(final)],
+        stdin=subprocess.PIPE)
+    for img in frames(segs, words, loudness(samples, rate, total), total):
+        ff.stdin.write(img.tobytes())
+    ff.stdin.close()
+    if ff.wait() != 0 or not final.exists() or final.stat().st_size < 200_000:
+        raise RuntimeError("video render failed")
+    return final
+
+
+def thumbnail(title, out):
+    """Click-friendly cover: presenter, bold words, bright colours. Best effort, never blocks the upload."""
+    _, top, bottom, accent = THEMES[0]
+    img = background(0).copy()
+    d = ImageDraw.Draw(img)
+    for n in range(16):
+        a = n * math.pi / 8
+        d.polygon([(260, 420), (260 + 1200 * math.cos(a), 420 + 1200 * math.sin(a)),
+                   (260 + 1200 * math.cos(a + 0.11), 420 + 1200 * math.sin(a + 0.11))], fill=bottom)
+    canvas = img.crop((0, 140, 520, 720)).resize((1040, 1160), Image.BILINEAR)
+    stick_man(canvas, 1, 1.0, 2.0, 0.7, 520, 620, accent, (190, 225, 255))
+    img.paste(canvas.resize((520, 580), Image.LANCZOS), (0, 140))
+    d = ImageDraw.Draw(img)
+    words = " ".join(title.replace("|", " ").split()[:7])
+    f, lines = fit(words.upper(), 96, 700, 4)
+    y = 360 - len(lines) * f.size * 0.6
+    for n, line in enumerate(lines):
+        d.text((540, y), line, font=f, fill=accent if n == 0 else "white", stroke_width=8, stroke_fill="black")
+        y += int(f.size * 1.18)
+    d.rounded_rectangle((540, 40, 1000, 110), 30, fill=accent)
+    d.text((770, 75), "AI NEWS THIS WEEK", font=font(34), fill="black", anchor="mm")
+    path = Path(out) / "thumb.jpg"
+    img.save(path, quality=88)
+    return path
