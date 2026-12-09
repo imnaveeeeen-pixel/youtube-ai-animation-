@@ -1,6 +1,7 @@
 {
  "dates": [
-  "2026-12-09"
+  "2026-12-09",
+  "2026-12-09:long"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch"
@@ -10,6 +11,18 @@
    "id": "LqxPQfbrBUU",
    "title": "This New AI Agent Builds Your Presentations",
    "track": "ai"
+  },
+  {
+   "id": "VuG5WQ_0Gro",
+   "title": "Microsoft Warns Humanity Lost AI Control While Anthropic Blocks Claude",
+   "track": "long"
   }
+ ],
+ "long_links": [
+  "https://techcrunch.com/2026/12/08/microsoft-ai-agents-evade-humans-invented-their-own-language-calls-for-laws-to-restrict-dangers/",
+  "https://www.theverge.com/ai-artificial-intelligence/1052360/anthropic-claude-cryptography-encryption-research",
+  "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
+  "https://blog.google/products-and-platforms/products/search/nano-banana-3-search/",
+  "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/"
  ]
 }
