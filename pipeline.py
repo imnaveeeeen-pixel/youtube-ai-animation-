@@ -210,9 +210,9 @@ no promise the video does not keep. American English, upbeat friend talking to o
 contractions, vivid verbs, short sentences. Do not read out web addresses.
 title: under 70 chars, specific and curious, true to the stories. intro: 40-60 words, a hook that teases
 the top two stories, no greeting fluff. For each story: mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral: how the presenter reacts), headline (at most 8 words, shown on screen) and
-narration of 120-160 words (count them, never fewer than 110): what happened, why it matters to the
+image (2-4 plain words to search a stock photo: a concrete visual, no brand names, no people names) and narration of 120-160 words (count them, never fewer than 110): what happened, why it matters to the
 viewer, one plain-words detail. outro: 30-45 words, a specific question for the comments and a reason to subscribe.
-Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "narration": ""}}], "outro": ""}}
+Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": ""}}
 TRENDS:
 {trends}
 OUR_BEST:
@@ -315,41 +315,61 @@ DEFAULT_PHOTOS = {
 }
 
 
-def fetch_photos(script):
-    """One Pexels photo per scene. Any failure just means an animated background instead."""
-    key = os.getenv("PEXELS_API_KEY")
-    paths, credits, used = [None] * 4, [], set()
-    if not key or FORMAT == "long":
-        return paths, credits
+def find_photo(query, orientation, used, dest):
+    """One stock photo from Pexels, or Pixabay when only that key exists. Returns (path, credit) or None."""
     import requests
     from PIL import Image
-    wanted = script.get("images")
+    pexels, pixabay = os.getenv("PEXELS_API_KEY"), os.getenv("PIXABAY_API_KEY")
+    pick = datetime.now(timezone.utc).toordinal()
+    if pexels:
+        r = requests.get("https://api.pexels.com/v1/search", timeout=30, headers={"Authorization": pexels},
+                         params={"query": query, "orientation": orientation, "per_page": 15})
+        r.raise_for_status()
+        found = [(x["id"], x["src"]["large2x"], "Pexels") for x in r.json().get("photos", []) if ("p", x["id"]) not in used]
+    elif pixabay:
+        r = requests.get("https://pixabay.com/api/", timeout=30, params={
+            "key": pixabay, "q": query, "image_type": "photo", "safesearch": "true", "per_page": 15,
+            "orientation": "vertical" if orientation == "portrait" else "horizontal", "min_width": 900})
+        r.raise_for_status()
+        found = [(x["id"], x["largeImageURL"], "Pixabay") for x in r.json().get("hits", []) if ("x", x["id"]) not in used]
+    else:
+        return None
+    if not found:
+        return None
+    pid, url, credit = found[pick % min(len(found), 5)]
+    data = requests.get(url, timeout=60)
+    data.raise_for_status()
+    dest.write_bytes(data.content)
+    with Image.open(dest) as check:
+        check.verify()
+    used.add(("p" if credit == "Pexels" else "x", pid))
+    return str(dest), credit
+
+
+def fetch_photos(script):
+    """Photos per scene (4 for a Short, one per segment for the roundup). Any failure = animated background."""
+    if not (os.getenv("PEXELS_API_KEY") or os.getenv("PIXABAY_API_KEY")):
+        return [None] * (len(script["segs"]) if script.get("segs") else 4), []
+    long = bool(script.get("segs"))
+    count = len(script["segs"]) if long else 4
+    wanted = [s.get("image", "") for s in script["stories"]] if long else script.get("images")
+    if long:
+        wanted = [""] + wanted + [""]
     wanted = wanted if isinstance(wanted, list) else []
+    paths, credits, used = [None] * count, set(), set()
     OUT.mkdir(exist_ok=True)
-    for i in range(4):
+    for i in range(count):
         mine = wanted[i] if i < len(wanted) and isinstance(wanted[i], str) else ""
-        for query in [q for q in (mine.strip()[:60], DEFAULT_PHOTOS[TRACK][i]) if q]:
+        for query in [q for q in (mine.strip()[:60], DEFAULT_PHOTOS[TRACK][i % 4]) if q]:
             try:
-                r = requests.get("https://api.pexels.com/v1/search", timeout=30, headers={"Authorization": key},
-                                 params={"query": query, "orientation": "portrait", "per_page": 15})
-                r.raise_for_status()
-                found = [x for x in r.json().get("photos", []) if x["id"] not in used]
-                if not found:
-                    continue
-                photo = found[datetime.now(timezone.utc).toordinal() % min(len(found), 5)]
-                data = requests.get(photo["src"]["large2x"], timeout=60)
-                data.raise_for_status()
-                path = OUT / f"photo{i}.jpg"
-                path.write_bytes(data.content)
-                with Image.open(path) as check:
-                    check.verify()
-                paths[i] = str(path)
-                used.add(photo["id"])
-                credits.append(photo["photographer"])
-                break
+                got = find_photo(query, "landscape" if long else "portrait", used, OUT / f"photo{i}.jpg")
+                if got:
+                    paths[i] = got[0]
+                    credits.add(got[1])
+                    break
             except Exception as e:
                 print("photo skipped:", query, type(e).__name__)
-    return paths, credits
+    return paths, sorted(credits)
 
 
 # ---------- voice ----------
@@ -461,14 +481,16 @@ def describe(script, source_name, marks):
             lines.append(f"{stamp(at)} {'Intro' if seg['kind'] == 'intro' else 'Wrap-up' if seg['kind'] == 'outro' else seg['title']}")
         outlets = sorted({s["outlet"] for s in script["segs"] if s["outlet"]})
         lines += ["", "Stories are summarized from reporting by " + ", ".join(outlets) + "." if outlets else "",
-                  "Voice and visuals are made with AI and automation.", "", "#AI #AInews #ArtificialIntelligence"]
+                  "Voice and visuals are made with AI and automation."
+                  + (" Stock photos: " + " and ".join(script["credits"]) + "." if script.get("credits") else ""),
+                  "", "#AI #AInews #ArtificialIntelligence"]
         return "\n".join(lines)
     text = script["hook"] + "\n\n"
     if source_name:
         text += f"Reported by {source_name}.\n"
     text += "Voice and visuals are made with AI and automation."
     if script.get("credits"):
-        text += "\nPhotos from Pexels."
+        text += "\nStock photos: " + " and ".join(script["credits"]) + "."
     return text + ("\nEducation only, not financial advice.\n#StockMarket #Finance #Shorts"
                    if TRACK == "markets" else "\n#AI #AInews #Shorts")
 
@@ -548,6 +570,9 @@ def main():
     if FORMAT == "long":
         import longform
         script["segs"] = longform.segments(script, items)
+        photos, script["credits"] = fetch_photos(script)
+        for seg, photo in zip(script["segs"], photos):
+            seg["photo"] = photo
         words = speak(" ".join(s["text"] for s in script["segs"]), audio)
         marks = longform.starts(script["segs"], words)
         used = [items[s["source_id"]]["link"] for s in script["stories"]]

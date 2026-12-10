@@ -41,18 +41,39 @@ def background(i):
     return Image.fromarray(np.repeat(column[:, None, :], W, axis=1), "RGB")
 
 
+@lru_cache(maxsize=8)
+def photo_base(path, i):
+    """Fill the widescreen frame with room to drift, tinted toward the scene colour so text stays readable."""
+    from PIL import ImageOps
+    size = (int(W * 1.12), int(H * 1.12))
+    with Image.open(path) as source:
+        img = ImageOps.fit(source.convert("RGB"), size, Image.LANCZOS)
+    return Image.blend(img, Image.new("RGB", size, THEMES[i][1]), 0.55)
+
+
+def photo_frame(path, i, since):
+    base = photo_base(path, i)
+    k = min(since / 8, 1)
+    w = base.width * (0.98 - 0.08 * k)
+    h = w * H / W
+    left = (base.width - w) * (k if i % 2 else 1 - k)
+    return base.resize((W, H), Image.BILINEAR, box=(left, (base.height - h) / 2, left + w, (base.height - h) / 2 + h))
+
+
 def scene(segs, k, t, since, group, active, talk):
     seg = segs[k]
     _, top, bottom, accent = THEMES[k % 4]
-    img = background(k % 4).copy()
+    photo = seg.get("photo")
+    img = photo_frame(photo, k % 4, since if k else t) if photo else background(k % 4).copy()
     d = ImageDraw.Draw(img)
-    for n in range(14):  # rotating light burst behind the presenter
+    for n in range(0 if photo else 14):  # rotating light burst behind the presenter
         a = n * math.pi / 7 + t * 0.3
         d.polygon([(250, 430), (250 + 1100 * math.cos(a), 430 + 1100 * math.sin(a)),
                    (250 + 1100 * math.cos(a + 0.1), 430 + 1100 * math.sin(a + 0.1))], fill=bottom)
-    d.rectangle((0, 600, W, H), fill=top)
-    for n in range(-6, 7):
-        d.line((250 + n * 30, 600, 250 + n * 170, H), fill=accent, width=2)
+    if not photo:
+        d.rectangle((0, 600, W, H), fill=top)
+        for n in range(-6, 7):
+            d.line((250 + n * 30, 600, 250 + n * 170, H), fill=accent, width=2)
     for n in range(6):  # drifting cubes
         cube(d, 520 + (n * 137) % 700, 600 - ((n * 97 + t * (40 + n * 9)) % 560), 14 + n % 3 * 4, t * 1.5 + n, accent)
 
@@ -62,7 +83,12 @@ def scene(segs, k, t, since, group, active, talk):
                 235 - (1 - enter) * 420 + math.sin(t * 0.9) * 10, 585, accent, scale=0.8, run=1 - enter, lift=jump)
 
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((480, 36, 1240, 560), 30, fill=(10, 10, 24), outline=accent, width=4)
+    if photo:  # see-through panel so the picture shows
+        glass = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(glass).rounded_rectangle((480, 36, 1240, 560), 30, fill=(8, 8, 20, 150))
+        img = Image.alpha_composite(img.convert("RGBA"), glass).convert("RGB")
+        d = ImageDraw.Draw(img)
+    d.rounded_rectangle((480, 36, 1240, 560), 30, fill=None if photo else (10, 10, 24), outline=accent, width=4)
     pop = min(since / 0.3, 1)
     label = ("AI NEWS ROUNDUP" if seg["kind"] == "intro" else "THANKS FOR WATCHING" if seg["kind"] == "outro"
              else f"STORY {seg['n']} OF {len(segs) - 2}")
