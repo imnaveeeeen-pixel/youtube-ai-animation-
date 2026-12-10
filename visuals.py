@@ -14,6 +14,25 @@ THEMES = [  # label, top colour, bottom colour, accent
     ("WHY IT MATTERS", (48, 14, 26), (140, 52, 40), (255, 170, 70)),
     ("YOUR TURN", (8, 40, 32), (22, 108, 78), (120, 255, 170)),
 ]
+NICHE_THEMES = {  # each channel gets its own colours so they do not look like copies
+    "space": [("SPACE UPDATE", (6, 8, 38), (28, 24, 96), (120, 200, 255)),
+              ("WHAT HAPPENED", (4, 16, 44), (10, 60, 120), (255, 214, 10)),
+              ("WHY IT MATTERS", (28, 8, 48), (88, 30, 118), (255, 140, 200)),
+              ("YOUR TURN", (4, 30, 40), (10, 84, 96), (110, 255, 220))],
+    "history": [("ON THIS DAY", (44, 26, 10), (110, 70, 28), (255, 200, 90)),
+                ("WHAT HAPPENED", (36, 22, 12), (96, 56, 30), (240, 160, 80)),
+                ("WHAT IF", (24, 24, 36), (64, 60, 96), (200, 190, 255)),
+                ("YOUR TURN", (30, 34, 18), (78, 90, 40), (200, 240, 120))],
+    "crime": [("CASE FILE", (18, 18, 22), (56, 20, 26), (255, 70, 70)),
+              ("WHAT HAPPENED", (14, 16, 24), (36, 44, 66), (240, 240, 240)),
+              ("THE MYSTERY", (22, 14, 14), (80, 34, 30), (255, 160, 90)),
+              ("YOUR TURN", (14, 20, 24), (30, 56, 66), (120, 220, 255))],
+}
+
+
+def use_theme(track):
+    if track in NICHE_THEMES:
+        THEMES[:] = NICHE_THEMES[track]  # in place, so longform sees it too
 TRANSITION = 0.4
 
 

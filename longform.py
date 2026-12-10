@@ -12,6 +12,7 @@ from visuals import THEMES, YELLOW, cube, ease_out, fit, font, stick_man
 
 W, H, FPS = 1280, 720, 24
 TRANSITION = 0.5
+LABEL = "AI NEWS"  # set per channel by the pipeline
 POSE = [0, 1, 2, 3]  # stick-man poses cycle: wave, explain, think, point
 
 
@@ -90,7 +91,7 @@ def scene(segs, k, t, since, group, active, talk):
         d = ImageDraw.Draw(img)
     d.rounded_rectangle((480, 36, 1240, 560), 30, fill=None if photo else (10, 10, 24), outline=accent, width=4)
     pop = min(since / 0.3, 1)
-    label = ("AI NEWS ROUNDUP" if seg["kind"] == "intro" else "THANKS FOR WATCHING" if seg["kind"] == "outro"
+    label = (f"{LABEL} ROUNDUP" if seg["kind"] == "intro" else "THANKS FOR WATCHING" if seg["kind"] == "outro"
              else f"STORY {seg['n']} OF {len(segs) - 2}")
     pill = font(30)
     half = (pill.getlength(label) / 2 + 26) * pop
@@ -218,7 +219,7 @@ def thumbnail(title, out):
         d.text((540, y), line, font=f, fill=accent if n == 0 else "white", stroke_width=8, stroke_fill="black")
         y += int(f.size * 1.18)
     d.rounded_rectangle((540, 40, 1000, 110), 30, fill=accent)
-    d.text((770, 75), "AI NEWS THIS WEEK", font=font(34), fill="black", anchor="mm")
+    d.text((770, 75), f"{LABEL} THIS WEEK", font=font(34), fill="black", anchor="mm")
     path = Path(out) / "thumb.jpg"
     img.save(path, quality=88)
     return path

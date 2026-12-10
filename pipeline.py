@@ -28,8 +28,45 @@ OUTLETS = {"openai.com": "OpenAI", "blog.google": "Google", "huggingface.co": "H
            "techcrunch.com": "TechCrunch", "theverge.com": "The Verge", "arstechnica.com": "Ars Technica",
            "technologyreview.com": "MIT Technology Review", "venturebeat.com": "VentureBeat",
            "wired.com": "Wired", "nvidia.com": "NVIDIA", "cnbc.com": "CNBC",
-           "federalreserve.gov": "the Federal Reserve", "marketwatch.com": "MarketWatch"}
+           "federalreserve.gov": "the Federal Reserve", "marketwatch.com": "MarketWatch",
+           "nasa.gov": "NASA", "space.com": "Space.com", "sciencedaily.com": "ScienceDaily", "phys.org": "Phys.org",
+           "universetoday.com": "Universe Today", "wikipedia.org": "Wikipedia"}
 TRACK = os.getenv("TRACK") or "ai"
+NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long video) in New York time
+    "ai": dict(voice="am_michael", hours=(9, 17, 14), days=(0, 2, 4), cat="28", query="AI news", label="AI NEWS",
+               tags="#AI #AInews #ArtificialIntelligence"),
+    "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
+                    tags="#StockMarket #Finance"),
+    "space": dict(voice="am_adam", hours=(8, 16, 15), days=(1, 3, 5), cat="28", query="space news", label="SPACE",
+                  tags="#Space #Astronomy #Science #NASA",
+                  feeds=["https://www.nasa.gov/feed/", "https://www.space.com/feeds/all",
+                         "https://www.sciencedaily.com/rss/space_time.xml", "https://phys.org/rss-feed/space-news/",
+                         "https://arstechnica.com/space/feed/", "https://www.universetoday.com/feed"],
+                  short="You write one YouTube Short about ONE space or astronomy story for a US audience.\n"
+                        "Pick the story from SOURCES that is the most amazing or surprising to ordinary people.",
+                  long="You write a 5-minute YouTube roundup of this week's space and astronomy news for a US audience, read aloud\n"
+                       "by a friendly host. Choose 5 DIFFERENT stories from SOURCES that are the most amazing or surprising, biggest first.",
+                  rules="Explain any big number with an everyday comparison only if the source gives that number."),
+    "history": dict(voice="am_fenrir", hours=(10, 18, 16), days=(0, 2, 5), cat="27", query="history facts", label="HISTORY",
+                    tags="#History #OnThisDay #WhatIf #Documentary",
+                    short="You write one YouTube Short that tells ONE true historical event for a US audience and ends with a 'what if' question.\n"
+                          "Pick the event from SOURCES with the most dramatic story or the biggest effect on life today.",
+                    long="You write a 5-minute YouTube video of five true historical events for a US audience, read aloud by a friendly\n"
+                         "storyteller. Choose 5 DIFFERENT events from SOURCES, most dramatic or most surprising first.",
+                    rules="The closing question may ask 'what if' about the event, but never state invented facts, dates or outcomes."),
+    "crime": dict(voice="am_onyx", hours=(12, 20, 19), days=(2, 4, 6), cat="24", query="true crime mystery", label="TRUE CRIME",
+                  tags="#TrueCrime #Mystery #ColdCase #Documentary",
+                  short="You write one YouTube Short about ONE historical true-crime case or mystery for a US audience.\n"
+                        "Pick the case from SOURCES with the most intriguing story.",
+                  long="You write a 5-minute YouTube video of five historical true-crime cases or mysteries for a US audience, read aloud by a\n"
+                       "calm storyteller. Choose 5 DIFFERENT cases from SOURCES, most intriguing first.",
+                  rules="Be respectful of victims. No graphic detail or gore. Never call anyone guilty unless the source says they were "
+                        "convicted. Say plainly when a case is unsolved. Do not speculate about suspects."),
+}
+if TRACK not in NICHES:
+    raise SystemExit(f"unknown TRACK: {TRACK}")
+NICHE = NICHES[TRACK]
+FEEDS = NICHE.get("feeds") or FEEDS
 if TRACK == "markets":
     FEEDS = [
         "https://www.federalreserve.gov/feeds/press_all.xml",
@@ -38,23 +75,17 @@ if TRACK == "markets":
         "https://www.cnbc.com/id/20910258/device/rss/rss.html",   # economy
         "https://feeds.marketwatch.com/marketwatch/topstories",
     ]
-elif TRACK != "ai":
-    raise SystemExit(f"unknown TRACK: {TRACK}")
-VOICE = os.getenv("VOICE") or "am_michael"
+VOICE = os.getenv("VOICE") or NICHE["voice"]
 MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest"]
 FORMAT = os.getenv("FORMAT") or "short"
-if FORMAT not in ("short", "long") or (FORMAT == "long" and TRACK != "ai"):
-    raise SystemExit("FORMAT must be short, or long on the ai track")
+if FORMAT not in ("short", "long") or (FORMAT == "long" and TRACK == "markets"):
+    raise SystemExit("FORMAT must be short, or long on any channel except markets")
 ET = ZoneInfo("America/New_York")
 SLOT = os.getenv("SLOT") or ("am" if datetime.now(ET).hour < 13 else "pm")  # two Shorts a day
 if os.getenv("PUBLISH_HOUR_ET"):
     PUBLISH_HOUR_ET = int(os.environ["PUBLISH_HOUR_ET"])
-elif TRACK == "markets":
-    PUBLISH_HOUR_ET = 18
-elif FORMAT == "long":
-    PUBLISH_HOUR_ET = 14
 else:
-    PUBLISH_HOUR_ET = 9 if SLOT == "am" else 17
+    PUBLISH_HOUR_ET = NICHE["hours"][2 if FORMAT == "long" else (0 if SLOT == "am" else 1)]
 OUT = Path("out")
 HISTORY = Path(f"state/history_{TRACK}.json")
 
@@ -93,7 +124,78 @@ def save_history(history):
 
 
 # ---------- research ----------
+WIKI = {"User-Agent": "youtube-channel-bot/1.0 (https://github.com/imnaveeeeen-pixel)"}
+CRIME_CATEGORIES = ["Unsolved_murders_in_the_United_States", "Missing_person_cases_in_the_United_States",
+                    "Mysterious_disappearances", "Unsolved_deaths", "Heists", "Hoaxes_in_the_United_States"]
+GRAPHIC = re.compile(r"\b(gruesome|graphic|mutilat\w*|dismember\w*|beheaded|decapitat\w*|rape\w*|sexual\w*|torture\w*|gore|molest\w*)\b", re.I)
+
+
+def wiki_item(page, lead="", year=None):
+    link = (page.get("content_urls") or {}).get("desktop", {}).get("page")
+    extract = html.unescape(page.get("extract") or "")
+    title = (page.get("titles") or {}).get("normalized") or page.get("title")
+    if not (link and extract and title):
+        return None
+    head = f"{year}: {lead}" if year else title
+    return {"title": head[:150], "link": link, "summary": (f"{lead} {extract}" if lead else extract)[:900], "outlet": "Wikipedia"}
+
+
+def history_items(seen):
+    """Real events that happened on today's date (Wikipedia), each with its page summary."""
+    import random, requests
+    items = []
+    for offset in (0, 1):
+        day = datetime.now(ET).date() + timedelta(days=offset)
+        r = requests.get(f"https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/{day.month:02d}/{day.day:02d}",
+                         timeout=30, headers=WIKI)
+        r.raise_for_status()
+        for e in r.json().get("events", []):
+            for page in e.get("pages", [])[:1]:
+                item = wiki_item(page, e.get("text", ""), e.get("year"))
+                if item and item["link"] not in seen and e.get("year") and len(item["summary"]) > 200:
+                    items.append(item)
+    random.Random(datetime.now(ET).toordinal()).shuffle(items)
+    return items[:14]
+
+
+def crime_items(seen):
+    """Older cases only (first year in the summary is 1990 or earlier), no graphic wording."""
+    import random, requests, urllib.parse
+    rnd = random.Random(time.time_ns())
+    titles = []
+    for cat in CRIME_CATEGORIES:
+        try:
+            r = requests.get("https://en.wikipedia.org/w/api.php", timeout=30, headers=WIKI, params={
+                "action": "query", "list": "categorymembers", "cmtitle": "Category:" + cat, "cmlimit": 200,
+                "cmnamespace": 0, "format": "json"})
+            r.raise_for_status()
+            titles += [m["title"] for m in r.json()["query"]["categorymembers"]]
+        except Exception as e:
+            print("category skipped:", cat, e)
+    rnd.shuffle(titles)
+    items = []
+    for title in titles[:60]:
+        try:
+            r = requests.get("https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_")),
+                             timeout=30, headers=WIKI)
+            r.raise_for_status()
+            item = wiki_item(r.json())
+            years = [int(y) for y in re.findall(r"\b(1[5-9]\d\d|20[0-2]\d)\b", item["summary"])] if item else []
+            if (item and item["link"] not in seen and len(item["summary"]) > 250 and years and min(years) <= 1990
+                    and not GRAPHIC.search(item["summary"])):
+                items.append(item)
+        except Exception as e:
+            print("page skipped:", title, e)
+        if len(items) == 12:
+            break
+    return items
+
+
 def fetch_news(seen):
+    if TRACK == "history":
+        return history_items(seen)
+    if TRACK == "crime":
+        return crime_items(seen)
     import feedparser, requests
     items, cutoff = [], time.time() - (24 if TRACK == "markets" else 72 if FORMAT == "long" else 48) * 3600
     for url in FEEDS:
@@ -132,7 +234,7 @@ def research(history):
         return trends, winners
     try:
         since = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        found = youtube_get("search", part="snippet", q="stock market today" if TRACK == "markets" else "AI news", type="video", videoDuration="medium" if FORMAT == "long" else "short",
+        found = youtube_get("search", part="snippet", q=NICHE["query"], type="video", videoDuration="medium" if FORMAT == "long" else "short",
                             order="viewCount", regionCode="US", relevanceLanguage="en",
                             publishedAfter=since, maxResults=25)
         ids = ",".join(x["id"]["videoId"] for x in found.get("items", []))
@@ -226,10 +328,19 @@ ADVICE = re.compile(r"\b(you should (buy|sell|invest)|(buy|sell) (now|this|these
                     r"get rich)\b", re.I)
 
 
+def niche_prompt(base, key):
+    """Reuse the AI prompts for every other channel: swap the opening and add the channel's own rules."""
+    intro = NICHE.get(key)
+    if not intro:
+        return base
+    text = intro + " " + base[base.index("TRENDS shows"):]
+    return text.replace("Rules: use ONLY", f"Rules: {NICHE.get('rules', '')} Use ONLY", 1)
+
+
 def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}) {x['title']} - {x['summary']}" for i, x in enumerate(items))
-    prompt = (MARKETS_PROMPT if TRACK == "markets" else LONG_PROMPT if FORMAT == "long" else PROMPT).format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
+    prompt = (MARKETS_PROMPT if TRACK == "markets" else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short")).format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
                            past=past, sources=sources)
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -260,6 +371,8 @@ def check_script(script, items):
         raise ValueError(f"body length out of range ({words} words)")
     if TRACK == "markets" and ADVICE.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
         raise ValueError("sounds like financial advice or a prediction")
+    if TRACK == "crime" and GRAPHIC.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
+        raise ValueError("too graphic for advertisers")
     source = items[sid]["title"] + " " + items[sid]["summary"]
     used = numbers(" ".join(script[k] for k in ("title", "hook", "body", "closer")))
     if used - numbers(source):
@@ -294,6 +407,8 @@ def check_long(script, items):
         raise ValueError("title, intro or outro length out of range")
     if not 650 <= total <= 1250:
         raise ValueError(f"total length out of range ({total} words)")
+    if TRACK == "crime" and GRAPHIC.search(json.dumps(script)):
+        raise ValueError("too graphic for advertisers")
     if numbers(" ".join((script["title"], script["intro"], script["outro"]))) - allowed:
         raise ValueError("numbers in intro, outro or title not found in sources")
 
@@ -312,6 +427,9 @@ def make_script(items, trends, winners, past):
 DEFAULT_PHOTOS = {
     "ai": ["computer circuit board", "server room lights", "laptop on desk", "city skyline night"],
     "markets": ["stock market chart screen", "wall street building", "us dollar bills", "piggy bank savings"],
+    "space": ["night sky stars", "telescope observatory", "rocket launch", "planet surface"],
+    "history": ["old library books", "ancient ruins", "vintage map", "old photograph"],
+    "crime": ["dark street night", "police tape", "detective desk lamp", "old newspaper"],
 }
 
 
@@ -483,7 +601,7 @@ def describe(script, source_name, marks):
         lines += ["", "Stories are summarized from reporting by " + ", ".join(outlets) + "." if outlets else "",
                   "Voice and visuals are made with AI and automation."
                   + (" Stock photos: " + " and ".join(script["credits"]) + "." if script.get("credits") else ""),
-                  "", "#AI #AInews #ArtificialIntelligence"]
+                  "", NICHE["tags"]]
         return "\n".join(lines)
     text = script["hook"] + "\n\n"
     if source_name:
@@ -491,8 +609,7 @@ def describe(script, source_name, marks):
     text += "Voice and visuals are made with AI and automation."
     if script.get("credits"):
         text += "\nStock photos: " + " and ".join(script["credits"]) + "."
-    return text + ("\nEducation only, not financial advice.\n#StockMarket #Finance #Shorts"
-                   if TRACK == "markets" else "\n#AI #AInews #Shorts")
+    return text + ("\nEducation only, not financial advice.\n" if TRACK == "markets" else "\n") + NICHE["tags"] + " #Shorts"
 
 
 def upload(video, script, source_name="", marks=(), thumb=None):
@@ -505,7 +622,7 @@ def upload(video, script, source_name="", marks=(), thumb=None):
     clean = lambda s: s.replace("<", "").replace(">", "")
     body = {
         "snippet": {"title": clean(script["title"])[:90], "description": clean(describe(script, source_name, marks)),
-                    "categoryId": "27" if TRACK == "markets" else "28", "defaultLanguage": "en-US", "defaultAudioLanguage": "en-US"},
+                    "categoryId": NICHE["cat"], "defaultLanguage": "en-US", "defaultAudioLanguage": "en-US"},
         "status": {"privacyStatus": "private", "publishAt": publish_time(datetime.now(timezone.utc)),
                    "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True},
     }
@@ -534,6 +651,12 @@ def sample():
 def main():
     if "--sample" in sys.argv:
         return sample()
+    if "--sources" in sys.argv:  # check the news sources only: needs no keys, uploads nothing
+        found = fetch_news(set())
+        print(f"{TRACK}: {len(found)} items")
+        for x in found[:6]:
+            print("-", x["outlet"], "|", x["title"][:90], "|", len(x["summary"]), "chars")
+        return sys.exit(0 if found else "no items found")
     history = load_history()
     now = datetime.now(ET)
     today = now.date().isoformat()
@@ -541,8 +664,8 @@ def main():
         done = f"{today}:markets"
     elif FORMAT == "long":
         done = f"{today}:long"
-        if now.weekday() not in (0, 2, 4) and os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch":
-            return print("Not a roundup day (Mon, Wed, Fri).")
+        if now.weekday() not in NICHE["days"] and os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch":
+            return print("Not a roundup day for this channel.")
     else:
         done = f"{today}:{SLOT}"
     if done in history["dates"] or (done == f"{today}:am" and today in history["dates"]):  # plain date = older format
@@ -569,6 +692,7 @@ def main():
     marks, thumb, name = (), None, ""
     if FORMAT == "long":
         import longform
+        longform.LABEL = NICHE.get("label", "NEWS")
         script["segs"] = longform.segments(script, items)
         photos, script["credits"] = fetch_photos(script)
         for seg, photo in zip(script["segs"], photos):
@@ -585,6 +709,8 @@ def main():
         words = speak(" ".join(script[k] for k in ("hook", "body", "closer")), audio)
         used = [items[script["source_id"]]["link"]]
         name = items[script["source_id"]].get("outlet", "")
+    import visuals
+    visuals.use_theme(TRACK)
     video = render(script, audio, words)
     video_id = upload(video, script, name, marks, thumb)
     if FORMAT == "short" and TRACK == "ai":
