@@ -5,6 +5,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+import doodle
 W, H, FPS = 1080, 1920, 30
 YELLOW = (255, 214, 10)
 THEMES = [  # label, top colour, bottom colour, accent
@@ -255,7 +256,8 @@ def scene_frame(i, script, group, active, t, since, talk):
     cx = W / 2 + side * (1 - enter) * 650 + math.sin(t * 0.9) * 45
     jump = math.sin(min(max(since - 0.7, 0) / 0.45, 1) * math.pi) * 90
     tint = (255, 205, 90) if markets else (190, 225, 255)
-    stick_man(img, i, t, since, talk, cx, 940 - jump, accent, tint, run=1 - enter)
+    moods = script.get("moods") or ["excited", "neutral", "thinking", "happy"]
+    doodle.draw(img, moods[i], moods[max(i - 1, 0)], t, since, talk, cx, 1270, accent, scale=1.45, run=1 - enter, lift=jump)
     # camera: slow push-in, alternate scenes punch closer, shake on each cut
     zoom = 1.02 + 0.045 * min(since / 5, 1) + (0.07 if i == 2 else 0)
     shake = max(0, 1 - since / 0.3) * 22

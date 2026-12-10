@@ -42,3 +42,10 @@ subscribers gained per video, and the share of viewers in the United States.
 - People leave midway: shorten the body.
 - Views but no subscribers: add your own take, or a recurring series.
 Change one thing at a time and give it at least two weeks. Reply to comments yourself.
+
+## Instagram and Facebook (optional, Shorts only)
+1. Instagram: Settings > Account type > switch to Professional (Creator). Facebook: create a Page. In Instagram Settings > Linked accounts, link the Page.
+2. developers.facebook.com > My Apps > Create App > type Business. Add the "Facebook Login for Business" or Instagram product. Roles must show you as Admin (development mode is enough for your own accounts).
+3. Graph API Explorer: pick your app, Generate Access Token with permissions instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, pages_manage_posts, business_management. Copy the token.
+4. Run: `python get_meta_token.py APP_ID APP_SECRET THAT_TOKEN`. It prints FB_PAGE_ID, META_PAGE_TOKEN, IG_USER_ID.
+5. Add those three as GitHub Actions secrets with the same names. Done: every Short then also goes to Instagram Reels (right away) and the Facebook Page (scheduled with the YouTube time).

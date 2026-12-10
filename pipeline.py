@@ -164,7 +164,8 @@ Write like an upbeat friend talking to one person: use "you", contractions, vivi
 hook: at most 11 words, concrete, spoken first. body: 55-75 words (count them, never fewer than 50), short sentences:
 what happened, why it matters to the viewer. closer: at most 14 words, ends with a
 specific question and a reason to subscribe.
-Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "source_id": 0, "images": ["", "", "", ""]}}
+MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
+Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
 images: 4 stock-photo search phrases of 2-4 words, one each for hook, what happened, why it
 matters, closer. Show objects or places that fit the story. No people's names, brands or logos.
 TRENDS:
@@ -186,7 +187,8 @@ forecast or opinion, say who said it. You may define one finance term in plain w
 Do not say "today" unless the source does. American English, friendly, use "you".
 hook: at most 11 words. body: 55-75 words (count them, never fewer than 50): what happened, one term explained simply,
 why it matters to the viewer. closer: at most 14 words, a question plus a reason to subscribe.
-Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "source_id": 0, "images": ["", "", "", ""]}}
+MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
+Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
 images: 4 stock-photo search phrases of 2-4 words, one each for hook, what happened, why it
 matters, closer. Show objects or places that fit the story. No people's names, brands or logos.
 TRENDS:
@@ -207,10 +209,10 @@ do not copy sentences; no invented numbers; never say how many stories there are
 no promise the video does not keep. American English, upbeat friend talking to one person: "you",
 contractions, vivid verbs, short sentences. Do not read out web addresses.
 title: under 70 chars, specific and curious, true to the stories. intro: 40-60 words, a hook that teases
-the top two stories, no greeting fluff. For each story: headline (at most 8 words, shown on screen) and
+the top two stories, no greeting fluff. For each story: mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral: how the presenter reacts), headline (at most 8 words, shown on screen) and
 narration of 120-160 words (count them, never fewer than 110): what happened, why it matters to the
 viewer, one plain-words detail. outro: 30-45 words, a specific question for the comments and a reason to subscribe.
-Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "narration": ""}}], "outro": ""}}
+Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "narration": ""}}], "outro": ""}}
 TRENDS:
 {trends}
 OUR_BEST:
@@ -534,6 +536,14 @@ def main():
     OUT.mkdir(exist_ok=True)
     audio = OUT / "voice.wav"
     script["track"] = TRACK
+    import doodle
+    mood = lambda m: m if m in doodle.MOODS else "neutral"
+    if FORMAT == "short":
+        m = mood(script.get("mood"))
+        script["moods"] = ["shocked" if m in ("shocked", "worried", "angry") else "excited", m, "thinking", "happy"]
+    else:
+        for s in script["stories"]:
+            s["mood"] = mood(s.get("mood"))
     marks, thumb, name = (), None, ""
     if FORMAT == "long":
         import longform
@@ -550,7 +560,11 @@ def main():
         words = speak(" ".join(script[k] for k in ("hook", "body", "closer")), audio)
         used = [items[script["source_id"]]["link"]]
         name = items[script["source_id"]].get("outlet", "")
-    video_id = upload(render(script, audio, words), script, name, marks, thumb)
+    video = render(script, audio, words)
+    video_id = upload(video, script, name, marks, thumb)
+    if FORMAT == "short" and TRACK == "ai":
+        import meta
+        meta.share(video, f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech", publish_time(datetime.now(timezone.utc)))
     history["dates"] = (history["dates"] + [done])[-120:]
     history[key] = (history.get(key, []) + used)[-300:]
     history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind}])[-90:]

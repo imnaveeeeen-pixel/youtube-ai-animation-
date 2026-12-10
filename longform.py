@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+import doodle
 import visuals
 from visuals import THEMES, YELLOW, cube, ease_out, fit, font, stick_man
 
@@ -16,11 +17,11 @@ POSE = [0, 1, 2, 3]  # stick-man poses cycle: wave, explain, think, point
 
 def segments(script, items):
     """Intro, one segment per story, outro. Each has the exact text the voice will read."""
-    segs = [{"kind": "intro", "title": script["title"], "text": script["intro"], "outlet": ""}]
+    segs = [{"kind": "intro", "title": script["title"], "text": script["intro"], "outlet": "", "mood": "excited"}]
     for n, s in enumerate(script["stories"], 1):
-        segs.append({"kind": "story", "n": n, "title": s["headline"], "text": s["narration"],
+        segs.append({"kind": "story", "n": n, "mood": s.get("mood", "neutral"), "title": s["headline"], "text": s["narration"],
                      "outlet": items[s["source_id"]].get("outlet", "")})
-    segs.append({"kind": "outro", "title": "See you next time", "text": script["outro"], "outlet": ""})
+    segs.append({"kind": "outro", "title": "See you next time", "text": script["outro"], "outlet": "", "mood": "happy"})
     return segs
 
 
@@ -55,15 +56,10 @@ def scene(segs, k, t, since, group, active, talk):
     for n in range(6):  # drifting cubes
         cube(d, 520 + (n * 137) % 700, 600 - ((n * 97 + t * (40 + n * 9)) % 560), 14 + n % 3 * 4, t * 1.5 + n, accent)
 
-    # presenter: drawn large on a crop, then shrunk back for smooth edges
-    rx, ry, rw, rh = 0, 190, 470, 520
-    canvas = img.crop((rx, ry, rx + rw, ry + rh)).resize((rw * 2, rh * 2), Image.BILINEAR)
     enter = ease_out(since / 0.7)
-    jump = math.sin(min(max(since - 0.7, 0) / 0.45, 1) * math.pi) * 70
-    stick_man(canvas, POSE[k % 4] if seg["kind"] == "story" else (0 if seg["kind"] == "intro" else 3),
-              t, since, talk, rw - (1 - enter) * 700 + math.sin(t * 0.9) * 20, 480 - jump, accent,
-              (190, 225, 255), run=1 - enter)
-    img.paste(canvas.resize((rw, rh), Image.LANCZOS), (rx, ry))
+    jump = math.sin(min(max(since - 0.7, 0) / 0.45, 1) * math.pi) * 40
+    doodle.draw(img, seg["mood"], segs[max(k - 1, 0)]["mood"], t, since, talk,
+                235 - (1 - enter) * 420 + math.sin(t * 0.9) * 10, 585, accent, scale=0.8, run=1 - enter, lift=jump)
 
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((480, 36, 1240, 560), 30, fill=(10, 10, 24), outline=accent, width=4)
@@ -187,9 +183,7 @@ def thumbnail(title, out):
         a = n * math.pi / 8
         d.polygon([(260, 420), (260 + 1200 * math.cos(a), 420 + 1200 * math.sin(a)),
                    (260 + 1200 * math.cos(a + 0.11), 420 + 1200 * math.sin(a + 0.11))], fill=bottom)
-    canvas = img.crop((0, 140, 520, 720)).resize((1040, 1160), Image.BILINEAR)
-    stick_man(canvas, 1, 1.0, 2.0, 0.7, 520, 620, accent, (190, 225, 255))
-    img.paste(canvas.resize((520, 580), Image.LANCZOS), (0, 140))
+    doodle.draw(img, "shocked", "shocked", 1.0, 2.0, 0.6, 260, 700, accent, scale=1.0)
     d = ImageDraw.Draw(img)
     words = " ".join(title.replace("|", " ").split()[:7])
     f, lines = fit(words.upper(), 96, 700, 4)
