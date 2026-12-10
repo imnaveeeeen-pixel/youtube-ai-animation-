@@ -126,8 +126,11 @@ def save_history(history):
 # ---------- research ----------
 WIKI = {"User-Agent": "youtube-channel-bot/1.0 (https://github.com/imnaveeeeen-pixel)"}
 CRIME_CATEGORIES = ["Unsolved_murders_in_the_United_States", "Missing_person_cases_in_the_United_States",
-                    "Mysterious_disappearances", "Unsolved_deaths", "Heists", "Hoaxes_in_the_United_States"]
+                    "Mysterious_disappearances", "Unsolved_deaths", "Heists"]
 GRAPHIC = re.compile(r"\b(gruesome|graphic|mutilat\w*|dismember\w*|beheaded|decapitat\w*|rape\w*|sexual\w*|torture\w*|gore|molest\w*)\b", re.I)
+
+
+HEAVY = re.compile(r"\b(genocide|massacre|holocaust|terror\w*|suicide|rape\w*|slaughter\w*|lynch\w*|bomb\w*|shooting|shot dead)\b", re.I)
 
 
 def wiki_item(page, lead="", year=None):
@@ -152,7 +155,8 @@ def history_items(seen):
         for e in r.json().get("events", []):
             for page in e.get("pages", [])[:1]:
                 item = wiki_item(page, e.get("text", ""), e.get("year"))
-                if item and item["link"] not in seen and e.get("year") and len(item["summary"]) > 200:
+                if (item and item["link"] not in seen and e.get("year") and 200 < len(item["summary"]) and e["year"] <= 2005
+                        and not HEAVY.search(item["summary"])):
                     items.append(item)
     random.Random(datetime.now(ET).toordinal()).shuffle(items)
     return items[:14]
@@ -209,6 +213,8 @@ def fetch_news(seen):
                 if not (stamp and link and title) or calendar.timegm(stamp) < cutoff or link in seen:
                     continue
                 summary = html.unescape(re.sub("<[^>]+>", " ", e.get("summary", "")))
+                if TRACK == "space" and len(summary) < 120:
+                    continue  # too thin to write a true story from
                 items.append({"title": title, "link": link, "summary": summary[:900], "outlet": outlet(link)})
                 count += 1
                 if count == (4 if FORMAT == "long" else 5):
