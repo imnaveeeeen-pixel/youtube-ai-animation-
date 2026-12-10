@@ -1,10 +1,12 @@
 {
  "dates": [
   "2026-12-09",
-  "2026-12-09:long"
+  "2026-12-09:long",
+  "2026-12-09:pm"
  ],
  "links": [
-  "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch"
+  "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
+  "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations"
  ],
  "videos": [
   {
@@ -16,6 +18,11 @@
    "id": "VuG5WQ_0Gro",
    "title": "Microsoft Warns Humanity Lost AI Control While Anthropic Blocks Claude",
    "track": "long"
+  },
+  {
+   "id": "jWLcTOrbhuI",
+   "title": "ChatGPT Now Has Built-in Safety Pauses for Violence Risks",
+   "track": "ai"
   }
  ],
  "long_links": [
