@@ -18,7 +18,7 @@ jobs:
           python-version: "3.13"
       - run: |
           for i in 1 2 3 4; do
-            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core && break
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core && break
             echo "apt failed, retrying"; sleep 15
           done
           ffmpeg -version | head -1

@@ -40,9 +40,12 @@ def use_theme(track):
 TRANSITION = 0.4
 
 
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"  # the pipeline swaps in a Telugu font for Telugu channels
+
+
 def font(size):
     try:
-        return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
+        return ImageFont.truetype(FONT, size)
     except OSError:
         return ImageFont.load_default(size)
 

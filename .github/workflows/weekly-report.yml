@@ -1,0 +1,29 @@
+name: weekly-report
+on:
+  schedule:
+    - cron: "30 3 * * 1"   # every Monday morning India time
+  workflow_dispatch:
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {track: ai, format: short}
+          - {track: ai, format: long}
+          - {track: india, format: short}
+          - {track: india, format: long}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: How are the videos doing, and which hook style wins?
+        run: python pipeline.py --report
+        env:
+          TRACK: ${{ matrix.track }}
+          FORMAT: ${{ matrix.format }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}

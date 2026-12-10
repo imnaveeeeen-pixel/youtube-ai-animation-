@@ -43,6 +43,8 @@ for track, (am, pm, long_hour, days, offset) in TRACKS.items():
         text = text.replace("concurrency: ai-channel", f"concurrency: {track}-channel")
         text = text.replace("TRACK: ai", f"TRACK: {track}").replace("YT_REFRESH_TOKEN_AI", f"YT_REFRESH_TOKEN_{track.upper()}")
         text = text.replace("history_ai.json", f"history_{track}.json")
+        if track == "india":  # Telugu captions need a Telugu font
+            text = text.replace("fonts-dejavu-core", "fonts-dejavu-core fonts-noto-core")
         text = re.sub(r"          (META_PAGE_TOKEN|FB_PAGE_ID|IG_USER_ID):.*\n", "", text)
         (flows / f"{track}-{kind}.yml").write_text(text)
         print("wrote", f"{track}-{kind}.yml")

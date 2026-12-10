@@ -40,9 +40,9 @@ NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),
-    "india": dict(voice="bm_george", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
-                  tz="Asia/Kolkata", region="IN", lang="en-IN", label="MONEY", market="India",
-                  tags="#PersonalFinance #StockMarket #Nifty #SIP #India",
+    "india": dict(voice="telugu", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
+                  tz="Asia/Kolkata", region="IN", lang="te-IN", language="Telugu", label="MONEY", market="India",
+                  tags="#PersonalFinance #StockMarket #Nifty #SIP #India #Telugu",
                   feeds=["https://www.rbi.org.in/pressreleases_rss.xml", "https://www.sebi.gov.in/sebirss.xml",
                          "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
                          "https://economictimes.indiatimes.com/wealth/rssfeeds/837555174.cms",
@@ -252,27 +252,80 @@ def youtube_get(path, **params):
     return r.json()
 
 
+HOOKS = {  # the experiment: each video tries one opening style, and the winners get used more
+    "question": "open with a direct question the viewer cannot help answering",
+    "shock": "open with the single most surprising fact from the story as one short punchy line",
+    "stakes": "open with what the viewer could gain or lose, in one line that starts with 'You'",
+    "myth": "open by naming a common belief and saying it is wrong or has changed",
+    "story": "open in the middle of the action, like 'This morning, ...'",
+}
+ARM = None
+ARM_SCORES = {}
+
+
+def my_stats(history, limit=40):
+    """Views for our own public videos on this channel (needs YT_API_KEY). Scheduled videos are not public yet and are skipped."""
+    mine = [v for v in history["videos"] if v.get("track", "ai") == (("long" if FORMAT == "long" else TRACK))][-limit:]
+    if not mine or not os.getenv("YT_API_KEY"):
+        return []
+    rows = youtube_get("videos", part="snippet,statistics", id=",".join(v["id"] for v in mine)).get("items", [])
+    arms = {v["id"]: v.get("arm") for v in mine}
+    return [{"id": r["id"], "title": r["snippet"]["title"], "arm": arms.get(r["id"]), "published": r["snippet"]["publishedAt"],
+             "views": int(r["statistics"].get("viewCount", 0)), "likes": int(r["statistics"].get("likeCount", 0)),
+             "comments": int(r["statistics"].get("commentCount", 0))} for r in rows]
+
+
+def choose_arm(history):
+    import random
+    mine = [v for v in history["videos"] if v.get("arm")][-30:]
+    tried = {a: sum(1 for v in mine if v["arm"] == a) for a in HOOKS}
+    if len(ARM_SCORES) >= 2 and random.random() > 0.35:  # mostly use the style that is winning
+        return max(ARM_SCORES, key=ARM_SCORES.get)
+    return min(HOOKS, key=lambda a: (tried[a], random.random()))  # otherwise try the least-tested style
+
+
+def report(history):
+    """Print how each hook style performs, and the best videos."""
+    stats = my_stats(history, 90)
+    if not stats:
+        return print("No public videos with statistics yet (or YT_API_KEY is missing).")
+    out = [f"## {TRACK} {FORMAT}: {len(stats)} public videos", "", "| Hook style | Videos | Average views |", "|---|---|---|"]
+    for arm in HOOKS:
+        views = [s["views"] for s in stats if s["arm"] == arm]
+        out.append(f"| {arm} | {len(views)} | {sum(views) // len(views) if views else '-'} |")
+    out += ["", "Best videos:"] + [f"- {s['views']} views, {s['likes']} likes: {s['title']} ({s['arm'] or 'no style'})"
+                                     for s in sorted(stats, key=lambda s: -s["views"])[:5]]
+    text = "\n".join(out)
+    print(text)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(text + "\n\n")
+
+
 def research(history):
     """Optional: what is popular now, and which of our own videos did best."""
     trends, winners = [], []
     if not os.getenv("YT_API_KEY"):
+        print("No YT_API_KEY: cannot learn from views yet. Add it as a GitHub secret.")
         return trends, winners
     try:
         since = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
         found = youtube_get("search", part="snippet", q=NICHE["query"], type="video", videoDuration="medium" if FORMAT == "long" else "short",
-                            order="viewCount", regionCode=NICHE.get("region", "US"), relevanceLanguage="en",
+                            order="viewCount", regionCode=NICHE.get("region", "US"), relevanceLanguage=NICHE.get("lang", "en")[:2],
                             publishedAfter=since, maxResults=25)
         ids = ",".join(x["id"]["videoId"] for x in found.get("items", []))
         if ids:
             rows = youtube_get("videos", part="snippet,statistics", id=ids).get("items", [])
             rows.sort(key=lambda v: int(v["statistics"].get("viewCount", 0)), reverse=True)
             trends = [f'{v["snippet"]["title"]} ({v["statistics"].get("viewCount", 0)} views)' for v in rows[:12]]
-        mine = ",".join(v["id"] for v in history["videos"] if v.get("track", "ai") == TRACK)
-        mine = ",".join(mine.split(",")[-40:])
-        if mine:
-            rows = youtube_get("videos", part="snippet,statistics", id=mine).get("items", [])
-            rows.sort(key=lambda v: int(v["statistics"].get("viewCount", 0)), reverse=True)
-            winners = [v["snippet"]["title"] for v in rows[:5]]
+        stats = my_stats(history)
+        winners = [s["title"] for s in sorted(stats, key=lambda s: -s["views"])[:5]]
+        old = [s for s in stats if s["arm"] and (datetime.now(timezone.utc) - datetime.fromisoformat(s["published"].replace("Z", "+00:00"))).days >= 1]
+        for arm in HOOKS:
+            views = [s["views"] for s in old if s["arm"] == arm]
+            if len(views) >= 2:
+                ARM_SCORES[arm] = sum(views) / len(views)
+        print("hook style scores:", {a: round(v) for a, v in ARM_SCORES.items()})
     except Exception as e:
         print("trend check skipped:", e)
     return trends, winners
@@ -362,6 +415,22 @@ def niche_prompt(base, key):
     return text.replace("Rules: use ONLY", f"Rules: {NICHE.get('rules', '')} Use ONLY", 1)
 
 
+def extra_rules():
+    """Rules added to every prompt: plain explanations, the hook experiment, and the channel's language."""
+    text = ("\nEXTRA RULES: Explain it simply, as if to a smart 12-year-old. No jargon: if a technical word is unavoidable, explain it in "
+            "plain words right away. One idea per sentence. Use a small everyday comparison when it helps.")
+    if ARM:
+        text += f"\nHOOK STYLE for this video: {HOOKS[ARM]}."
+    lang = NICHE.get("language")
+    if lang:
+        text += (f"\nLANGUAGE: Write title, hook, body, closer (for the roundup: title, intro, every headline and narration, outro) entirely in "
+                 f"simple, natural, spoken {lang}, in {lang} script, the way a friendly local presenter talks. Write English names and terms in "
+                 f"{lang} letters. Keep numbers as digits. Keep the JSON keys, mood, and image search phrases in English. Also add a key "
+                 f'"english": an English translation of everything you wrote (for the roundup, add "english" inside each story with a one-sentence '
+                 f"English summary of its narration).")
+    return text
+
+
 def money_prompt():
     if TRACK == "markets":
         return MARKETS_PROMPT
@@ -375,7 +444,7 @@ def write_script(items, trends, winners, past, model):
     base = (money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
-                           past=past, sources=sources)
+                           past=past, sources=sources) + extra_rules()
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
@@ -403,8 +472,10 @@ def check_script(script, items):
     words = len(script["body"].split())
     if not 35 <= words <= 110:
         raise ValueError(f"body length out of range ({words} words)")
-    if TRACK in ("markets", "india") and ADVICE.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
+    if TRACK in ("markets", "india") and ADVICE.search(" ".join(str(script.get(k, "")) for k in ("title", "hook", "body", "closer", "english"))):
         raise ValueError("sounds like financial advice or a prediction")
+    if NICHE.get("language") and not (isinstance(script.get("english"), str) and len(script["english"]) > 20):
+        raise ValueError("missing english translation")
     if TRACK == "crime" and GRAPHIC.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
         raise ValueError("too graphic for advertisers")
     source = items[sid]["title"] + " " + items[sid]["summary"]
@@ -441,6 +512,8 @@ def check_long(script, items):
         raise ValueError("title, intro or outro length out of range")
     if not 650 <= total <= 1250:
         raise ValueError(f"total length out of range ({total} words)")
+    if NICHE.get("language") and not all(isinstance(s.get("english"), str) for s in script["stories"]):
+        raise ValueError("missing english translation")
     if TRACK == "india" and ADVICE.search(json.dumps(script)):
         raise ValueError("sounds like investment advice or a prediction")
     if TRACK == "crime" and GRAPHIC.search(json.dumps(script)):
@@ -543,12 +616,17 @@ def speak(text, path):
     """US voice from the open Kokoro model, run locally. Returns (start_second, word) pairs."""
     import numpy as np
     import soundfile as sf
-    from kokoro_onnx import Kokoro
-    models = Path(os.getenv("KOKORO_DIR") or "models")
-    tts = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
+    if VOICE == "telugu":
+        import tts as telugu
+        say = telugu.synth
+    else:
+        from kokoro_onnx import Kokoro
+        models = Path(os.getenv("KOKORO_DIR") or "models")
+        engine = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
+        say = lambda s: engine.create(s, voice=VOICE, speed=1.08, lang="en-gb" if VOICE.startswith("b") else "en-us")
     audio, words, start, rate = [], [], 0.0, 24000
     for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-        samples, rate = tts.create(sentence, voice=VOICE, speed=1.08, lang="en-gb" if VOICE.startswith("b") else "en-us")
+        samples, rate = say(sentence)
         length = len(samples) / rate
         parts = sentence.split()  # caption timing is estimated from word length
         weights = [len(w) + 2 for w in parts]
@@ -693,6 +771,8 @@ def sample():
 def main():
     if "--sample" in sys.argv:
         return sample()
+    if "--report" in sys.argv:
+        return report(load_history())
     if "--sources" in sys.argv:  # check the news sources only: needs no keys, uploads nothing
         found = fetch_news(set())
         print(f"{TRACK}: {len(found)} items")
@@ -716,7 +796,10 @@ def main():
     items = fetch_news(set(history.get(key, [])))
     if len(items) < (6 if FORMAT == "long" else 1):
         sys.exit("Not enough fresh news from the feeds.")  # fail loudly so GitHub emails you
+    global ARM
     trends, winners = research(history)
+    ARM = choose_arm(history)
+    print("hook style:", ARM)
     kind = "long" if FORMAT == "long" else TRACK
     past = [v["title"] for v in history["videos"] if v.get("track", "ai") == kind][-7:]
     script = make_script(items, trends, winners, past)
@@ -753,6 +836,15 @@ def main():
         name = items[script["source_id"]].get("outlet", "")
     import visuals
     visuals.use_theme(TRACK)
+    if NICHE.get("language") == "Telugu":
+        import glob
+        found = (glob.glob("/usr/share/fonts/**/NotoSansTelugu-Bold.ttf", recursive=True)
+                 or glob.glob("/usr/share/fonts/**/NotoSansTelugu*.ttf", recursive=True)
+                 or glob.glob("/usr/share/fonts/**/*elugu*.ttf", recursive=True))
+        if found:
+            visuals.FONT = found[0]
+        else:
+            print("No Telugu font installed: captions would show empty boxes")
     video = render(script, audio, words)
     video_id = upload(video, script, name, marks, thumb)
     if FORMAT == "short" and TRACK == "ai":
@@ -760,7 +852,7 @@ def main():
         meta.share(video, f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech", publish_time(datetime.now(timezone.utc)))
     history["dates"] = (history["dates"] + [done])[-120:]
     history[key] = (history.get(key, []) + used)[-300:]
-    history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind}])[-90:]
+    history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind, "arm": ARM}])[-90:]
     save_history(history)
     print("Scheduled https://youtu.be/" + video_id)
 
