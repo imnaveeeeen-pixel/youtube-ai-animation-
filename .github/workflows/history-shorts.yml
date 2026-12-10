@@ -1,9 +1,9 @@
 name: history-shorts
 on:
   schedule:
-    - cron: "17 12 * * *"   # morning Short
+    - cron: "30 12 * * *"   # morning Short
     - cron: "0 14 * * *"   # backup
-    - cron: "17 20 * * *"   # evening Short
+    - cron: "30 20 * * *"   # evening Short
     - cron: "0 22 * * *"   # backup
   workflow_dispatch:
 permissions:

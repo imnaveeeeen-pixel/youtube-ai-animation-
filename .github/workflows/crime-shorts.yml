@@ -1,9 +1,9 @@
 name: crime-shorts
 on:
   schedule:
-    - cron: "17 14 * * *"   # morning Short
+    - cron: "30 14 * * *"   # morning Short
     - cron: "0 16 * * *"   # backup
-    - cron: "17 22 * * *"   # evening Short
+    - cron: "30 22 * * *"   # evening Short
     - cron: "0 0 * * *"   # backup
   workflow_dispatch:
 permissions:

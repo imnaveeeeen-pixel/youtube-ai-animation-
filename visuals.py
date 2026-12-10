@@ -15,6 +15,10 @@ THEMES = [  # label, top colour, bottom colour, accent
     ("YOUR TURN", (8, 40, 32), (22, 108, 78), (120, 255, 170)),
 ]
 NICHE_THEMES = {  # each channel gets its own colours so they do not look like copies
+    "india": [("MONEY UPDATE", (10, 16, 48), (30, 48, 120), (255, 153, 51)),
+              ("WHAT HAPPENED", (6, 30, 20), (14, 90, 52), (255, 255, 255)),
+              ("WHY IT MATTERS", (40, 20, 8), (130, 70, 20), (19, 200, 100)),
+              ("YOUR TURN", (10, 16, 48), (60, 40, 110), (255, 200, 80))],
     "space": [("SPACE UPDATE", (6, 8, 38), (28, 24, 96), (120, 200, 255)),
               ("WHAT HAPPENED", (4, 16, 44), (10, 60, 120), (255, 214, 10)),
               ("WHY IT MATTERS", (28, 8, 48), (88, 30, 118), (255, 140, 200)),
@@ -241,9 +245,9 @@ def photo_frame(path, i, since):
 
 def scene_frame(i, script, group, active, t, since, talk):
     label, _, _, accent = THEMES[i]
-    markets = script.get("track") == "markets"
+    markets = script.get("track") in ("markets", "india")
     if markets and i == 0:
-        label = "US MARKETS"
+        label = "INDIA MARKETS" if script.get("track") == "india" else "US MARKETS"
     photo = (script.get("photos") or [None] * 4)[i]
     if photo:
         img = photo_frame(photo, i, since)
@@ -289,7 +293,7 @@ def scene_frame(i, script, group, active, t, since, talk):
     if pop == 1:
         d.text((W / 2, 163), label, font=pill, fill="black", anchor="mm")
     if markets:
-        d.text((W / 2, 233), "Education only. Not financial advice.", font=font(32), fill="white",
+        d.text((W / 2, 233), "Education only. Not financial advice." if script.get("track") == "markets" else "Education only. Not investment advice.", font=font(32), fill="white",
                anchor="mm", stroke_width=4, stroke_fill="black")
     headline = script["hook"] if i == 0 else script["title"]
     f, lines = fit(headline, 82 if i == 0 else 64, 920, 2)

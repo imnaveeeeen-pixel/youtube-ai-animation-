@@ -30,13 +30,31 @@ OUTLETS = {"openai.com": "OpenAI", "blog.google": "Google", "huggingface.co": "H
            "wired.com": "Wired", "nvidia.com": "NVIDIA", "cnbc.com": "CNBC",
            "federalreserve.gov": "the Federal Reserve", "marketwatch.com": "MarketWatch",
            "nasa.gov": "NASA", "space.com": "Space.com", "sciencedaily.com": "ScienceDaily", "phys.org": "Phys.org",
-           "universetoday.com": "Universe Today", "wikipedia.org": "Wikipedia"}
+           "universetoday.com": "Universe Today", "wikipedia.org": "Wikipedia",
+           "rbi.org.in": "RBI", "sebi.gov.in": "SEBI", "economictimes.indiatimes.com": "The Economic Times",
+           "livemint.com": "Mint", "business-standard.com": "Business Standard",
+           "thehindubusinessline.com": "BusinessLine", "moneycontrol.com": "Moneycontrol"}
 TRACK = os.getenv("TRACK") or "ai"
 NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long video) in New York time
     "ai": dict(voice="am_michael", hours=(9, 17, 14), days=(0, 2, 4), cat="28", query="AI news", label="AI NEWS",
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),
+    "india": dict(voice="bm_george", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
+                  tz="Asia/Kolkata", region="IN", lang="en-IN", label="MONEY", market="India",
+                  tags="#PersonalFinance #StockMarket #Nifty #SIP #India",
+                  feeds=["https://www.rbi.org.in/pressreleases_rss.xml", "https://www.sebi.gov.in/sebirss.xml",
+                         "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
+                         "https://economictimes.indiatimes.com/wealth/rssfeeds/837555174.cms",
+                         "https://www.livemint.com/rss/markets", "https://www.livemint.com/rss/money",
+                         "https://www.business-standard.com/rss/markets-106.rss",
+                         "https://www.thehindubusinessline.com/markets/feeder/default.rss",
+                         "https://www.moneycontrol.com/rss/latestnews.xml"],
+                  long="You write a 5-minute YouTube roundup of this week's Indian share market, economy and personal finance news for an "
+                       "Indian audience, read aloud by a friendly host. Choose 5 DIFFERENT stories from SOURCES that matter most to ordinary "
+                       "people's savings, jobs, loans, taxes or prices, biggest first.",
+                  rules="Education only. Never tell anyone to buy, sell or hold any share, fund or crypto. No price predictions, tips or hype. "
+                        "If the source reports a forecast or opinion, say who said it. Use rupees (₹) when the source does."),
     "space": dict(voice="am_adam", hours=(8, 16, 15), days=(1, 3, 5), cat="28", query="space news", label="SPACE",
                   tags="#Space #Astronomy #Science #NASA",
                   feeds=["https://www.nasa.gov/feed/", "https://www.space.com/feeds/all",
@@ -81,7 +99,8 @@ FORMAT = os.getenv("FORMAT") or "short"
 if FORMAT not in ("short", "long") or (FORMAT == "long" and TRACK == "markets"):
     raise SystemExit("FORMAT must be short, or long on any channel except markets")
 ET = ZoneInfo("America/New_York")
-SLOT = os.getenv("SLOT") or ("am" if datetime.now(ET).hour < 13 else "pm")  # two Shorts a day
+PUB_TZ = ZoneInfo(NICHE.get("tz", "America/New_York"))  # the audience's clock
+SLOT = os.getenv("SLOT") or ("am" if datetime.now(PUB_TZ).hour < 13 else "pm")  # two Shorts a day
 if os.getenv("PUBLISH_HOUR_ET"):
     PUBLISH_HOUR_ET = int(os.environ["PUBLISH_HOUR_ET"])
 else:
@@ -241,7 +260,7 @@ def research(history):
     try:
         since = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
         found = youtube_get("search", part="snippet", q=NICHE["query"], type="video", videoDuration="medium" if FORMAT == "long" else "short",
-                            order="viewCount", regionCode="US", relevanceLanguage="en",
+                            order="viewCount", regionCode=NICHE.get("region", "US"), relevanceLanguage="en",
                             publishedAfter=since, maxResults=25)
         ids = ",".join(x["id"]["videoId"] for x in found.get("items", []))
         if ids:
@@ -343,10 +362,19 @@ def niche_prompt(base, key):
     return text.replace("Rules: use ONLY", f"Rules: {NICHE.get('rules', '')} Use ONLY", 1)
 
 
+def money_prompt():
+    if TRACK == "markets":
+        return MARKETS_PROMPT
+    return (MARKETS_PROMPT.replace("US stock market or finance story\nto a beginner in the US", "Indian share market, economy or personal finance story\nto a beginner in India")
+            .replace("American English", "Simple, clear English for Indian viewers, rupees (₹) when the source uses them"))
+
+
 def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}) {x['title']} - {x['summary']}" for i, x in enumerate(items))
-    prompt = (MARKETS_PROMPT if TRACK == "markets" else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short")).format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
+    base = (money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
+            else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
+    prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
                            past=past, sources=sources)
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -375,7 +403,7 @@ def check_script(script, items):
     words = len(script["body"].split())
     if not 35 <= words <= 110:
         raise ValueError(f"body length out of range ({words} words)")
-    if TRACK == "markets" and ADVICE.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
+    if TRACK in ("markets", "india") and ADVICE.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
         raise ValueError("sounds like financial advice or a prediction")
     if TRACK == "crime" and GRAPHIC.search(" ".join(script[k] for k in ("title", "hook", "body", "closer"))):
         raise ValueError("too graphic for advertisers")
@@ -413,6 +441,8 @@ def check_long(script, items):
         raise ValueError("title, intro or outro length out of range")
     if not 650 <= total <= 1250:
         raise ValueError(f"total length out of range ({total} words)")
+    if TRACK == "india" and ADVICE.search(json.dumps(script)):
+        raise ValueError("sounds like investment advice or a prediction")
     if TRACK == "crime" and GRAPHIC.search(json.dumps(script)):
         raise ValueError("too graphic for advertisers")
     if numbers(" ".join((script["title"], script["intro"], script["outro"]))) - allowed:
@@ -435,6 +465,7 @@ DEFAULT_PHOTOS = {
     "markets": ["stock market chart screen", "wall street building", "us dollar bills", "piggy bank savings"],
     "space": ["night sky stars", "telescope observatory", "rocket launch", "planet surface"],
     "history": ["old library books", "ancient ruins", "vintage map", "old photograph"],
+    "india": ["indian rupee notes", "mumbai skyline", "stock market chart screen", "piggy bank savings"],
     "crime": ["dark street night", "police tape", "detective desk lamp", "old newspaper"],
 }
 
@@ -512,7 +543,7 @@ def speak(text, path):
     tts = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
     audio, words, start, rate = [], [], 0.0, 24000
     for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-        samples, rate = tts.create(sentence, voice=VOICE, speed=1.08, lang="en-us")
+        samples, rate = tts.create(sentence, voice=VOICE, speed=1.08, lang="en-gb" if VOICE.startswith("b") else "en-us")
         length = len(samples) / rate
         parts = sentence.split()  # caption timing is estimated from word length
         weights = [len(w) + 2 for w in parts]
@@ -567,7 +598,7 @@ def render(script, audio, words):
 
 # ---------- upload ----------
 def publish_time(now):
-    local = now.astimezone(ZoneInfo("America/New_York"))
+    local = now.astimezone(PUB_TZ)
     target = local.replace(hour=PUBLISH_HOUR_ET, minute=0, second=0, microsecond=0)
     if target <= local + timedelta(minutes=15):
         target = local + timedelta(minutes=20)  # late run: publish shortly
@@ -615,7 +646,7 @@ def describe(script, source_name, marks):
     text += "Voice and visuals are made with AI and automation."
     if script.get("credits"):
         text += "\nStock photos: " + " and ".join(script["credits"]) + "."
-    return text + ("\nEducation only, not financial advice.\n" if TRACK == "markets" else "\n") + NICHE["tags"] + " #Shorts"
+    return text + ("\nEducation only, not financial advice.\n" if TRACK in ("markets", "india") else "\n") + NICHE["tags"] + " #Shorts"
 
 
 def upload(video, script, source_name="", marks=(), thumb=None):
@@ -628,7 +659,7 @@ def upload(video, script, source_name="", marks=(), thumb=None):
     clean = lambda s: s.replace("<", "").replace(">", "")
     body = {
         "snippet": {"title": clean(script["title"])[:90], "description": clean(describe(script, source_name, marks)),
-                    "categoryId": NICHE["cat"], "defaultLanguage": "en-US", "defaultAudioLanguage": "en-US"},
+                    "categoryId": NICHE["cat"], "defaultLanguage": NICHE.get("lang", "en-US"), "defaultAudioLanguage": NICHE.get("lang", "en-US")},
         "status": {"privacyStatus": "private", "publishAt": publish_time(datetime.now(timezone.utc)),
                    "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True},
     }
@@ -664,10 +695,10 @@ def main():
             print("-", x["outlet"], "|", x["title"][:90], "|", len(x["summary"]), "chars")
         return sys.exit(0 if found else "no items found")
     history = load_history()
-    now = datetime.now(ET)
+    now = datetime.now(PUB_TZ)
     today = now.date().isoformat()
     if TRACK == "markets":
-        done = f"{today}:markets"
+        done = f"{today}:markets"  # one a day, as before
     elif FORMAT == "long":
         done = f"{today}:long"
         if now.weekday() not in NICHE["days"] and os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch":

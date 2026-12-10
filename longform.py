@@ -122,6 +122,9 @@ def scene(segs, k, t, since, group, active, talk):
         on = seg["kind"] == "story" and seg["n"] == s + 1
         d.ellipse((860 - stories * 14 + s * 28 - 8, 548 - 8, 860 - stories * 14 + s * 28 + 8, 548 + 8),
                   fill=accent if on else (70, 70, 90))
+    if LABEL == "MONEY":
+        d.text((860, 574), "Education only. Not investment advice.", font=font(24), fill="white", anchor="mm",
+               stroke_width=3, stroke_fill="black")
     f, lines = fit(" ".join(group), 60, 1120, 1)
     d.rounded_rectangle((60, 594, 1220, 690), 30, fill=(10, 10, 20), outline=accent, width=4)
     x = 640 - f.getlength(lines[0]) / 2
