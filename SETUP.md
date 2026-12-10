@@ -49,3 +49,7 @@ Change one thing at a time and give it at least two weeks. Reply to comments you
 3. Graph API Explorer: pick your app, Generate Access Token with permissions instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, pages_manage_posts, business_management. Copy the token.
 4. Run: `python get_meta_token.py APP_ID APP_SECRET THAT_TOKEN`. It prints FB_PAGE_ID, META_PAGE_TOKEN, IG_USER_ID.
 5. Add those three as GitHub Actions secrets with the same names. Done: every Short then also goes to Instagram Reels (right away) and the Facebook Page (scheduled with the YouTube time).
+
+## More channels (space, history, true crime)
+For each extra channel: run `python get_token.py space` (or history / crime), sign in to the Google account that owns that channel and pick it, then save the printed token as the GitHub secret `YT_REFRESH_TOKEN_SPACE` (or _HISTORY / _CRIME). Until that secret exists the channel's workflows skip quietly. Everything else (Gemini key, client id/secret, photo keys) is shared.
+`python make_workflows.py` regenerates the per-channel workflow files. Run the "check-sources" workflow to test the news sources without any keys.
