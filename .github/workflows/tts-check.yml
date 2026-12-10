@@ -1,0 +1,40 @@
+name: tts-check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          for i in 1 2 3 4; do
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core && break
+            sleep 15
+          done
+      - run: pip install -r requirements.txt
+      - name: Make a Telugu sample with each voice engine
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import os, soundfile as sf, numpy as np, tts
+          text = "నమస్కారం! ఈ రోజు షేర్ మార్కెట్ లో ఏం జరిగిందో సులభంగా చెప్తాను. ఇది మీ పొదుపుపై ఎలా ప్రభావం చూపుతుందో చూద్దాం."
+          for engine in ("edge", "gemini"):
+              try:
+                  tts.ENGINES = [engine]; tts._dead.clear()
+                  s, r = tts.synth(text)
+                  sf.write(f"out/{engine}.wav", s, r)
+                  print(f"RESULT {engine}: OK {len(s)/r:.1f} seconds")
+              except Exception as e:
+                  print(f"RESULT {engine}: FAILED {e}")
+          PY
+          fc-list | grep -i "telugu" | head -3
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telugu-samples
+          path: out/*.wav
