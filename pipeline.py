@@ -476,19 +476,24 @@ def find_photo(query, orientation, used, dest):
     from PIL import Image
     pexels, pixabay = os.getenv("PEXELS_API_KEY"), os.getenv("PIXABAY_API_KEY")
     pick = datetime.now(timezone.utc).toordinal()
-    if pexels:
-        r = requests.get("https://api.pexels.com/v1/search", timeout=30, headers={"Authorization": pexels},
-                         params={"query": query, "orientation": orientation, "per_page": 15})
-        r.raise_for_status()
-        found = [(x["id"], x["src"]["large2x"], "Pexels") for x in r.json().get("photos", []) if ("p", x["id"]) not in used]
-    elif pixabay:
-        r = requests.get("https://pixabay.com/api/", timeout=30, params={
-            "key": pixabay, "q": query, "image_type": "photo", "safesearch": "true", "per_page": 15,
-            "orientation": "vertical" if orientation == "portrait" else "horizontal", "min_width": 900})
-        r.raise_for_status()
-        found = [(x["id"], x["largeImageURL"], "Pixabay") for x in r.json().get("hits", []) if ("x", x["id"]) not in used]
-    else:
-        return None
+    found = []
+    if pexels:  # if this key is rejected, fall through to Pixabay instead of giving up
+        try:
+            r = requests.get("https://api.pexels.com/v1/search", timeout=30, headers={"Authorization": pexels},
+                             params={"query": query, "orientation": orientation, "per_page": 15})
+            r.raise_for_status()
+            found = [(x["id"], x["src"]["large2x"], "Pexels") for x in r.json().get("photos", []) if ("p", x["id"]) not in used]
+        except Exception as e:
+            print("Pexels failed:", type(e).__name__, getattr(getattr(e, "response", None), "status_code", ""))
+    if not found and pixabay:
+        try:
+            r = requests.get("https://pixabay.com/api/", timeout=30, params={
+                "key": pixabay, "q": query, "image_type": "photo", "safesearch": "true", "per_page": 15,
+                "orientation": "vertical" if orientation == "portrait" else "horizontal", "min_width": 900})
+            r.raise_for_status()
+            found = [(x["id"], x["largeImageURL"], "Pixabay") for x in r.json().get("hits", []) if ("x", x["id"]) not in used]
+        except Exception as e:
+            print("Pixabay failed:", type(e).__name__, getattr(getattr(e, "response", None), "status_code", ""))
     if not found:
         return None
     pid, url, credit = found[pick % min(len(found), 5)]
