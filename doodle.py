@@ -43,7 +43,7 @@ def draw(img, mood, prev_mood, t, since, talk, cx, ground, accent, scale=1.0, ru
     if pose == "wave":
         arms[1][2] += math.sin(t * 9) * 26 * k
         arms[1][0] += math.sin(t * 9) * 8 * k
-    if pose in ("explain", "shrug", "cheer"):
+    if pose in ("explain", "shrug", "cheer", "wave", "down", "point"):
         for a in arms:
             a[1] -= 22 * talk
             a[3] -= 30 * talk
@@ -59,7 +59,7 @@ def draw(img, mood, prev_mood, t, since, talk, cx, ground, accent, scale=1.0, ru
     def P(x, y):
         return (LW / 2 + x * s, (y + 570) * s)
 
-    def wob(pts, amount=1.6):
+    def wob(pts, amount=0.0):  # clean vector lines (set above 0 for a hand-drawn wobble)
         return [(x + rng.normal(0, amount), y + rng.normal(0, amount)) for x, y in pts]
 
     def line(pts, w=7, wobble=True):
@@ -70,11 +70,11 @@ def draw(img, mood, prev_mood, t, since, talk, cx, ground, accent, scale=1.0, ru
             d.ellipse((x - w * s / 2, y - w * s / 2, x + w * s / 2, y + w * s / 2), fill=INK)
 
     def blob(points, fill):
-        px = [P(x, y) for x, y in wob(points, 1.2)]
+        px = [P(x, y) for x, y in points]
         d.polygon(px, fill=fill)
         d.line(px + [px[0]], fill=INK, width=int(7 * s), joint="curve")
 
-    def ellipse_pts(x, y, rx, ry, n=36):
+    def ellipse_pts(x, y, rx, ry, n=72):
         return [(x + rx * math.cos(a), y + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
 
     lift = lift + 0.0
@@ -110,8 +110,8 @@ def draw(img, mood, prev_mood, t, since, talk, cx, ground, accent, scale=1.0, ru
             line([(hx, hy), (hx + 24 * math.cos(ang + off), hy + 24 * math.sin(ang + off))], 6, wobble=False)
 
     # head
-    hx, hy = math.sin(t * 1.7) * 8, top - 72 + math.sin(t * 2.6) * 3
-    blob(ellipse_pts(hx, hy, 84, 78, 44), PAPER)
+    hx, hy = math.sin(t * 1.7) * 8, top - 72 + math.sin(t * 2.6) * 3 - 5 * talk
+    blob(ellipse_pts(hx, hy, 84, 78, 96), PAPER)
 
     # face
     eyes, brows, mouth = FACES[face]
@@ -139,7 +139,7 @@ def draw(img, mood, prev_mood, t, since, talk, cx, ground, accent, scale=1.0, ru
         elif brows == "one" and side == 1:
             line([(hx + 14, ey - 46), (hx + 46, ey - 36)], 6)
     my = hy + 38
-    if talk > 0.12 and mouth not in ("laugh", "O"):
+    if talk > 0.08 and mouth not in ("laugh", "O"):
         open_by = 5 + 26 * talk
         c = P(hx, my)
         d.ellipse((c[0] - 22 * s, c[1] - open_by * s / 2, c[0] + 22 * s, c[1] + open_by * s / 2), fill=(90, 20, 40, 255), outline=INK, width=int(5 * s))
