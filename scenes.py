@@ -471,6 +471,16 @@ def scene(kind, pen, data):
         pen.rect(0, DH * 0.78, DW, DH, (86, 88, 90), w=0)
         coins(pen, DW * 0.5, DH * 0.74, 1.7)
         return person(pen, DW * 0.5, ground - 30, cast[3], pose="cheeks", face="shock", scale=sc * 0.75)
+    if kind == "bthumb":  # breaking story cover: dark red drama, a glowing core behind the shocked person
+        pen.gradient((18, 8, 14), (120, 14, 24))
+        for i in range(18):
+            ang = i * math.pi / 9
+            pen.poly([(DW * 0.74, DH * 0.5), (DW * 0.74 + 1600 * math.cos(ang), DH * 0.5 + 1600 * math.sin(ang)),
+                      (DW * 0.74 + 1600 * math.cos(ang + 0.1), DH * 0.5 + 1600 * math.sin(ang + 0.1))], (150, 24, 34), w=0)
+        for r_, col in ((250, (170, 30, 30)), (200, (220, 90, 30)), (150, (250, 170, 40)), (100, (255, 235, 150))):
+            pen.ellipse(DW * 0.74, DH * 0.46, r_, r_, col, w=0)
+        pen.rect(0, DH * 0.9, DW, DH, (18, 8, 14), w=0)
+        return person(pen, DW * 0.74, DH * 0.99, cast[0], pose="cheeks", face="shock", scale=1.75)
     if kind == "thumb":  # covers vary in layout, colours and characters; people stay on the right so big words fit on the left
         style, pal = seed % 4, PALETTES[(seed // 4) % len(PALETTES)]
         pen.gradient(pal[0], pal[1])
@@ -682,6 +692,58 @@ def thumbnail(text, badge, out, seed=0, kind="robot", topics=None):
     bw = bf.getlength(badge) + 50
     d.rounded_rectangle((40, 36, 40 + bw, 104), 20, fill=(220, 40, 50), outline="white", width=4)
     d.text((40 + bw / 2, 70), badge, font=bf, fill="white", anchor="mm")
+    path = Path(out) / "thumb.jpg"
+    img.save(path, quality=90)
+    return path
+
+
+def split_headline(title):
+    """Fallback when the script gave no cover words: the subject before the verb, and the rest as a short line."""
+    m = re.search(r"\b(launch\w*|unveil\w*|reveal\w*|announc\w*|raise\w*|quit\w*|release\w*|ban\w*|sue\w*|warn\w*|cut\w*|beat\w*|hit\w*|get\w*|now|is|are|as)\b", title, re.I)
+    if m and m.start() > 3:
+        return title[:m.start()].strip(), " ".join(title[m.start():].split()[:5])
+    w = title.split()
+    return " ".join(w[:3]), " ".join(w[3:8])
+
+
+def breaking_thumbnail(main, sub, out, seed=0):
+    """Cover for a breaking story: only the one big thing, nothing about 'this week'."""
+    from pathlib import Path
+    img, _ = beat_image("bthumb", seed, 1280, 720, "shocked")
+    img = img.copy()
+    d = ImageDraw.Draw(img)
+    main = main.upper().strip()
+    size = 190
+    while size > 80:
+        f = hand_font(size)
+        words, lines, cur = main.split(), [], ""
+        for w_ in words:
+            t_ = (cur + " " + w_).strip()
+            if f.getlength(t_) > 700 and cur:
+                lines.append(cur)
+                cur = w_
+            else:
+                cur = t_
+        lines.append(cur)
+        if len(lines) <= 2 and max(f.getlength(l) for l in lines) <= 700:
+            break
+        size -= 10
+    y = 150
+    for l in lines:
+        d.text((44, y), l, font=f, fill=(255, 224, 20), stroke_width=12, stroke_fill="black")
+        y += int(size * 1.1)
+    if sub:
+        sub = sub.upper()
+        ssz = 54
+        while ssz > 28 and hand_font(ssz).getlength(sub) > 650:
+            ssz -= 4
+        sf = hand_font(ssz)
+        bw = sf.getlength(sub) + 50
+        d.rounded_rectangle((40, y + 14, 40 + bw, y + 104), 18, fill="white", outline="black", width=5)
+        d.text((40 + bw / 2, y + 59), sub, font=sf, fill=(190, 20, 30), anchor="mm")
+    bf = hand_font(54)
+    d.rounded_rectangle((36, 30, 36 + bf.getlength("BREAKING") + 56, 118), 18, fill=(215, 20, 35), outline="white", width=6)
+    d.text((36 + (bf.getlength("BREAKING") + 56) / 2, 74), "BREAKING", font=bf, fill="white", anchor="mm")
     path = Path(out) / "thumb.jpg"
     img.save(path, quality=90)
     return path

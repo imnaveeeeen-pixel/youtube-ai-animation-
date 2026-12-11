@@ -460,7 +460,8 @@ Exactly 3 sections (stories): 1 "What happened" (the facts, who, when), 2 "The d
 For each: source_id (any source that supports it, repeats allowed), mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral), headline (at most 6 words, shown on screen),
 image (2-4 plain words) and narration of 130-170 words (never fewer than 115).
 outro: 20-35 words: a specific question for the comments and a reason to subscribe.
-Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": ""}}
+thumb_main: the ONE thing this is about, 1-3 words, as it would be printed huge on a cover (for example a product, company or person name); thumb_sub: 2-4 words on why it matters.
+Return JSON: {{"thumb_main": "", "thumb_sub": "", "title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": ""}}
 TRENDS:
 {trends}
 OUR_BEST:
@@ -511,7 +512,7 @@ def extra_rules():
             "plain words right away. One idea per sentence. Use a small everyday comparison when it helps.")
     if MODE == "breaking":
         text += ("\nBREAKING: this story broke in the last few hours. The hook states what just happened in its first words and makes clear it is "
-                 "happening now. Explain it simply, as if to a friend who knows nothing about AI. Stay careful: report only what the source says, and say who claims it.")
+                 "happening now. Also add JSON keys thumb_main (the ONE thing this is about, 1-3 words) and thumb_sub (2-4 words on why it matters), for the cover picture. Explain it simply, as if to a friend who knows nothing about AI. Stay careful: report only what the source says, and say who claims it.")
     if ARM:
         text += f"\nHOOK STYLE for this video: {HOOKS[ARM]}."
     lang = NICHE.get("language")
@@ -1028,7 +1029,13 @@ def main():
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
         try:
             import scenes
-            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=None if MODE == "evergreen" else [s["headline"] for s in script["stories"]])
+            if MODE == "breaking":
+                main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
+                if not main_:
+                    main_, sub_ = scenes.split_headline(script["title"])
+                thumb = scenes.breaking_thumbnail(main_, sub_, OUT, seed=len(script["title"]))
+            else:
+                thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=None if MODE == "evergreen" else [s["headline"] for s in script["stories"]])
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     else:
@@ -1038,7 +1045,13 @@ def main():
         name = items[script["source_id"]].get("outlet", "")
         try:
             import scenes
-            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="office")
+            if MODE == "breaking":
+                main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
+                if not main_:
+                    main_, sub_ = scenes.split_headline(script["title"])
+                thumb = scenes.breaking_thumbnail(main_, sub_, OUT, seed=len(script["title"]))
+            else:
+                thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="office")
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     import visuals
@@ -1064,7 +1077,8 @@ def main():
     history["dates"] = (history["dates"] + [done])[-120:]
     history[key] = (history.get(key, []) + used)[-300:]
     history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind, "arm": ARM,
-                                                         **({"topics": [s["headline"] for s in script["stories"]]} if script.get("stories") else {})}])[-90:]
+                                                         **({"topics": [s["headline"] for s in script["stories"]]} if script.get("stories") else {}),
+                                                         **({"breaking": True} if MODE == "breaking" else {})}])[-90:]
     save_history(history)
     print("Scheduled https://youtu.be/" + video_id)
 

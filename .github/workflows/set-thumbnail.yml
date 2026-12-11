@@ -5,6 +5,14 @@ on:
       video_id:
         description: "YouTube video id (the part after youtu.be/)"
         required: true
+      main:
+        description: "Breaking cover: the one big thing, e.g. GPT-6.3 ASTRA (leave empty for normal covers)"
+        required: false
+        default: ""
+      sub:
+        description: "Breaking cover: short line under it, e.g. OPENAI'S NEW FLAGSHIP"
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -22,3 +30,5 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_AI }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          MAIN: ${{ github.event.inputs.main }}
+          SUB: ${{ github.event.inputs.sub }}

@@ -41,7 +41,13 @@ if long and not topics and "?" not in title:  # the chapter list in the video's 
     except Exception as e:
         print("could not read chapters:", e)
 print("topics:", topics)
-path = scenes.thumbnail(title, "AI NEWS", out, seed=len(title), kind="robot", topics=topics or None)
+main_, sub_ = os.environ.get("MAIN", "").strip(), os.environ.get("SUB", "").strip()
+if main_ or (found and found[0].get("breaking")):
+    if not main_:
+        main_, sub_ = scenes.split_headline(title)
+    path = scenes.breaking_thumbnail(main_, sub_, out, seed=len(title))
+else:
+    path = scenes.thumbnail(title, "AI NEWS", out, seed=len(title), kind="robot", topics=topics or None)
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
