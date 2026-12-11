@@ -7,7 +7,8 @@
   "2026-12-10:pm",
   "2026-12-11:long",
   "2026-12-11:am",
-  "2026-12-11:evergreen"
+  "2026-12-11:evergreen",
+  "2026-12-11:brk-long1"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -68,6 +69,17 @@
     "Are coding agents getting better updates?",
     "What safeguards stop harmful conversations?"
    ]
+  },
+  {
+   "id": "s2agjYKlFvc",
+   "title": "GPT-6.3 Astra Launches as OpenAI Unveils New Flagship Model",
+   "track": "long",
+   "arm": "question",
+   "topics": [
+    "OpenAI Reveals GPT-6.3 Astra",
+    "Built for Your Hardest Work",
+    "How Astra Impacts Your Day"
+   ]
   }
  ],
  "long_links": [
@@ -93,5 +105,11 @@
   "https://openai.com/index/how-much-water-and-electricity-does-ai-use",
   "https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/",
   "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations"
+ ],
+ "last_brk_long": "2026-12-11T20:13:00.006361+00:00",
+ "breaking_long_links": [
+  "https://openai.com/index/introducing-gpt-6-3-astra",
+  "https://openai.com/index/introducing-gpt-6-3-astra",
+  "https://openai.com/index/introducing-gpt-6-3-astra"
  ]
 }
