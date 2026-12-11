@@ -35,6 +35,15 @@ def locate(beats, t):
 
 
 def _picture(beat, W, H):
+    try:
+        return _draw(beat, W, H)
+    except Exception as e:  # a bad picture must never kill a whole video: show the plain office instead
+        print("scene", beat["kind"], "failed:", type(e).__name__, e)
+        beat["kind"] = "office"
+        return _draw(beat, W, H)
+
+
+def _draw(beat, W, H):
     d = beat["data"]
     return scenes.beat_image(beat["kind"], d.get("seed", 0), W, H, beat["mood"], big=d.get("big", ""), small=d.get("small", ""),
                              headline=d.get("headline", ""), q=d.get("q", ""), a=d.get("a", "")[:90], up=d.get("up", True),

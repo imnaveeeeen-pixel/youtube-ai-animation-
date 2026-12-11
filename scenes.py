@@ -377,7 +377,7 @@ def scene(kind, pen, data):
     seed = data.get("seed", 0)
     accent = data.get("accent", (70, 170, 220))
     face = data.get("face", "flat")
-    cast = [ORDER[(seed + i) % len(ORDER)] for i in range(4)]
+    cast = [ORDER[(seed + i) % len(ORDER)] for i in range(6)]
     portrait = DW < DH
     ground = DH * 0.93
     sc = 1.38 if not portrait else 1.5
