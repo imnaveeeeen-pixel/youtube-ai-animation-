@@ -3,12 +3,14 @@
   "2026-12-09",
   "2026-12-09:long",
   "2026-12-09:pm",
-  "2026-12-10:am"
+  "2026-12-10:am",
+  "2026-12-10:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
   "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations",
-  "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/"
+  "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/",
+  "https://techcrunch.com/2026/12/10/instinct-brings-its-ai-agent-to-google-messages-with-rcs-support/"
  ],
  "videos": [
   {
@@ -30,6 +32,12 @@
    "id": "eBKUgFt2ybs",
    "title": "Car Prices Are Rising Because AI Datacenters Are Stealing Chips",
    "track": "ai"
+  },
+  {
+   "id": "o4j9GaJhR3w",
+   "title": "You Can Now Text AI Directly Inside Google Messages",
+   "track": "ai",
+   "arm": "story"
   }
  ],
  "long_links": [
