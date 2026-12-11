@@ -5,13 +5,15 @@
   "2026-12-09:pm",
   "2026-12-10:am",
   "2026-12-10:pm",
-  "2026-12-11:long"
+  "2026-12-11:long",
+  "2026-12-11:am"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
   "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations",
   "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/",
-  "https://techcrunch.com/2026/12/10/instinct-brings-its-ai-agent-to-google-messages-with-rcs-support/"
+  "https://techcrunch.com/2026/12/10/instinct-brings-its-ai-agent-to-google-messages-with-rcs-support/",
+  "https://techcrunch.com/2026/12/10/google-engineer-resigns-over-reckless-pace-of-ai-development/"
  ],
  "videos": [
   {
@@ -45,6 +47,12 @@
    "title": "Nvidia Tightens Chip Grip as a Top Google Engineer Walks Out",
    "track": "long",
    "arm": "stakes"
+  },
+  {
+   "id": "EtT_xSWEf6s",
+   "title": "Google Engineer Quits Over AI Weapons Shift",
+   "track": "ai",
+   "arm": "myth"
   }
  ],
  "long_links": [
