@@ -4,7 +4,8 @@
   "2026-12-09:long",
   "2026-12-09:pm",
   "2026-12-10:am",
-  "2026-12-10:pm"
+  "2026-12-10:pm",
+  "2026-12-11:long"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -38,6 +39,12 @@
    "title": "You Can Now Text AI Directly Inside Google Messages",
    "track": "ai",
    "arm": "story"
+  },
+  {
+   "id": "IT-zxx-x_2U",
+   "title": "Nvidia Tightens Chip Grip as a Top Google Engineer Walks Out",
+   "track": "long",
+   "arm": "stakes"
   }
  ],
  "long_links": [
@@ -45,6 +52,12 @@
   "https://www.theverge.com/ai-artificial-intelligence/1052360/anthropic-claude-cryptography-encryption-research",
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
   "https://blog.google/products-and-platforms/products/search/nano-banana-3-search/",
-  "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/"
+  "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/",
+  "https://www.theverge.com/tech/1054033/jensen-huang-nvidia-house-intelligence-hearing",
+  "https://techcrunch.com/2026/12/10/google-engineer-resigns-over-reckless-pace-of-ai-development/",
+  "https://www.technologyreview.com/2026/12/08/1151617/creator-pokemon-go-ai-model-real-world/",
+  "https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/",
+  "https://openai.com/index/investing-in-san-francisco-housing",
+  "https://blog.google/products-and-platforms/products/search/search-live-visual-responses-gemini-4-live/"
  ]
 }
