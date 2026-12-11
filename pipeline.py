@@ -458,7 +458,7 @@ title: under 70 characters, specific, honest, starts with the main subject.
 intro: 25-45 words: what just happened, and why you should care.
 Exactly 3 sections (stories): 1 "What happened" (the facts, who, when), 2 "The details" (context, numbers, what each side says), 3 "What it means for you" (practical reasoning for jobs, money, phones, school or safety: no new facts or numbers).
 For each: source_id (any source that supports it, repeats allowed), mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral), headline (at most 6 words, shown on screen),
-image (2-4 plain words) and narration of 110-150 words (never fewer than 95).
+image (2-4 plain words) and narration of 130-170 words (never fewer than 115).
 outro: 20-35 words: a specific question for the comments and a reason to subscribe.
 Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": ""}}
 TRENDS:
@@ -596,7 +596,7 @@ def check_long(script, items):
             raise ValueError("unknown or repeated source")
         seen.add(sid)
         words = len(s["narration"].split())
-        if len(s["headline"].split()) > 10 or not (95 if BLONG else 140 if TRACK == "ai" else 80) <= words <= (170 if BLONG else 290):
+        if len(s["headline"].split()) > 10 or not (115 if BLONG else 140 if TRACK == "ai" else 80) <= words <= (200 if BLONG else 290):
             raise ValueError(f"headline or narration length out of range ({words} words)")
         source = items[sid]["title"] + " " + items[sid]["summary"]
         if numbers(s["headline"] + " " + s["narration"]) - numbers(source):
@@ -605,7 +605,7 @@ def check_long(script, items):
         total += words
     if len(script["title"]) > 90 or not 20 <= len(script["intro"].split()) <= 90 or not 12 <= len(script["outro"].split()) <= 70:
         raise ValueError("title, intro or outro length out of range")
-    if not (340 if BLONG else 900 if TRACK == "ai" else 650) <= total <= 2000:
+    if not (400 if BLONG else 900 if TRACK == "ai" else 650) <= total <= 2000:
         raise ValueError(f"total length out of range ({total} words)")
     if MODE == "evergreen":
         faq = script.get("faq")
@@ -768,7 +768,7 @@ def render(script, audio, words):
     OUT.mkdir(exist_ok=True)
     total = duration(audio)
     if script.get("segs"):
-        if not (240 if TRACK == "ai" else 150) <= total <= 1080:
+        if not (150 if BLONG else 240 if TRACK == "ai" else 150) <= total <= 1080:
             raise ValueError(f"roundup is {total:.0f} seconds long")
         import longform
         return longform.render(script["segs"], audio, words, OUT)
