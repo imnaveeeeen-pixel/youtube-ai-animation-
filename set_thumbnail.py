@@ -12,7 +12,9 @@ long = (found[0].get("track") == "long") if found else True
 print("title:", title, "| long:", long)
 out = Path("out"); out.mkdir(exist_ok=True)
 topics = (found[0].get("topics") if found else None)
-if long and not topics:  # the chapter list in the video's own description names every story
+if "?" in title:  # question titles (evergreen explainers) get the question layout instead of a list of topics
+    topics = None
+if long and not topics and "?" not in title:  # the chapter list in the video's own description names every story
     import html, re, requests
     text = ""
     key = os.environ.get("YT_API_KEY")
