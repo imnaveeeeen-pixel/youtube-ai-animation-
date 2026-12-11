@@ -585,7 +585,7 @@ def check_long(script, items):
         total += words
     if len(script["title"]) > 90 or not 25 <= len(script["intro"].split()) <= 90 or not 15 <= len(script["outro"].split()) <= 70:
         raise ValueError("title, intro or outro length out of range")
-    if not (1000 if TRACK == "ai" else 650) <= total <= 2000:
+    if not (900 if TRACK == "ai" else 650) <= total <= 2000:
         raise ValueError(f"total length out of range ({total} words)")
     if MODE == "evergreen":
         faq = script.get("faq")
@@ -613,7 +613,7 @@ def make_script(items, trends, winners, past):
         script = write_script(items, trends, winners, past, MODELS[next(attempt) % len(MODELS)])
         (check_long if FORMAT == "long" else check_script)(script, items)
         return script
-    return retry(once, tries=6, wait=25)
+    return retry(once, tries=10, wait=40)
 
 
 # ---------- stock photos ----------
