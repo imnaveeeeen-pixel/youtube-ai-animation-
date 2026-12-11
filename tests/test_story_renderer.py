@@ -51,5 +51,29 @@ class StoryRendererTests(unittest.TestCase):
         self.assertGreater(len({beat["kind"] for beat in beats}), 1)
 
 
+    def test_scene_plan_normalises_timestamps_and_anchors(self):
+        from render_architecture import normalise_words, normalise_anchors, build_scene_plan
+        self.assertEqual(normalise_words([(2, "later"), (-1, "start")], 4),
+                         [(0.0, "start"), (2.0, "later")])
+        anchors = normalise_anchors([(2, "first", "happy"), (2, "updated", "thinking")], 4)
+        self.assertEqual(anchors[0], (0.0, "", "neutral"))
+        self.assertEqual(anchors[1], (2.0, "updated", "thinking"))
+        beats = build_scene_plan(self.words, anchors, 4, 1, 640, 360)
+        self.assertAlmostEqual(beats[0]["start"], 0.0)
+        self.assertAlmostEqual(beats[-1]["end"], 4.0)
+        for left, right in zip(beats, beats[1:]):
+            self.assertAlmostEqual(left["end"], right["start"], places=6)
+
+    def test_frame_quality_gate_rejects_blank_frame(self):
+        from PIL import Image
+        from render_architecture import inspect_frame
+        with self.assertRaises(ValueError):
+            inspect_frame(Image.new("RGB", (64, 36), "white"), (64, 36))
+
+    def test_scene_plan_rejects_zero_duration(self):
+        with self.assertRaises(ValueError):
+            story.build(self.words, [], 0, 1, 640, 360)
+
+
 if __name__ == "__main__":
     unittest.main()
