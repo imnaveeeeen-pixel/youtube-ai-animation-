@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import doodle
+import story
 import visuals
 from visuals import THEMES, YELLOW, cube, ease_out, fit, font, stick_man
 
@@ -229,6 +230,13 @@ def frames(segs, words, levels, total):
     marks = starts(segs, words)
     w = k = 0
     last, talk = None, 0.0
+    try:
+        beats = story.build(words, [(m, s["title"] if s["kind"] != "outro" else "", s["mood"]) for m, s in zip(marks, segs)], total, 3.2, W, H)
+        story._picture(beats[0], W, H)
+    except Exception as e:  # never lose a video over the new scene engine: fall back to the old look
+        print("new scenes failed, using the old look:", type(e).__name__, str(e)[:200])
+        beats = None
+    note = "Education only. Not investment advice." if LABEL == "MONEY" else ""
     for n in range(int(total * FPS)):
         t = n / FPS
         while w + 1 < len(words) and words[w + 1][0] <= t:
@@ -240,13 +248,12 @@ def frames(segs, words, levels, total):
         group = [x[1] for x in words[w // 3 * 3:w // 3 * 3 + 3]]
         lo = w // 8 * 8
         phrase = [x[1] for x in words[lo:lo + 8]]
-        img = scene(segs, k, t, since if k else t, group, w % 3, talk, phrase, w - lo + 1)
-        beat = int(since / BEAT) if k else 0
-        into = since - beat * BEAT if k else 9
+        if beats:
+            img = story.render(beats, t, words, w, talk, W, H, note)
+        else:
+            img = scene(segs, k, t, since if k else t, group, w % 3, talk, phrase, w - lo + 1)
         if k and since < TRANSITION and last is not None:
             img = transition(last, img, k - 1, since / TRANSITION)
-        elif k and beat > 0 and into < 0.2 and last is not None:
-            img = punch(last, img, into / 0.2)
         else:
             last = img
         ImageDraw.Draw(img := img.copy()).rectangle((0, 0, int(W * t / total), 8), fill=YELLOW)

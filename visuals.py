@@ -398,6 +398,17 @@ def frames(script, words, levels, total):
     w = scene = 0
     last = None
     talk = 0.0
+    try:
+        import story
+        moods = script.get("moods") or ["excited", "neutral", "thinking", "happy"]
+        beats = story.build(words, [(starts[i], script["hook"] if i == 0 else "", moods[i % len(moods)]) for i in range(len(starts))],
+                            total, 2.6, W, H)
+        story._picture(beats[0], W, H)
+    except Exception as e:  # keep the old look if the new scene engine ever fails
+        print("new scenes failed, using the old look:", type(e).__name__, str(e)[:200])
+        beats = None
+    note = ("Education only. Not financial advice." if script.get("track") == "markets" else "Education only. Not investment advice.") \
+        if script.get("track") in ("markets", "india") else ""
     for n in range(int(total * FPS)):
         t = n / FPS
         while w + 1 < len(words) and words[w + 1][0] <= t:
@@ -407,7 +418,7 @@ def frames(script, words, levels, total):
         talk = talk * 0.35 + float(levels[n]) * 0.65
         group = [x[1] for x in words[w // 3 * 3:w // 3 * 3 + 3]]
         since = t - starts[scene]
-        img = scene_frame(scene, script, group, w % 3, t, since if scene else t, talk)
+        img = story.render(beats, t, words, w, talk, W, H, note) if beats else scene_frame(scene, script, group, w % 3, t, since if scene else t, talk)
         if scene and since < TRANSITION and last is not None:
             img = transition(last, img, scene - 1, since / TRANSITION)
         else:
