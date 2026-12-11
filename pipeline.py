@@ -766,6 +766,7 @@ def describe(script, source_name, marks):
                   "Voice and visuals are made with AI and automation."
                   + (" Stock photos: " + " and ".join(script["credits"]) + "." if script.get("credits") else ""),
                   "", NICHE["tags"]]
+        lines[-1:-1] = ["Topics: " + ", ".join(video_keywords(script)[:8]) + "."]
         return "\n".join(lines)
     text = script["hook"] + "\n\n"
     if source_name:
@@ -774,6 +775,28 @@ def describe(script, source_name, marks):
     if script.get("credits"):
         text += "\nStock photos: " + " and ".join(script["credits"]) + "."
     return text + ("\nEducation only, not financial advice.\n" if TRACK in ("markets", "india") else "\n") + NICHE["tags"] + " #Shorts"
+
+
+def video_keywords(script):
+    """Search keywords (YouTube tags): the channel's topics plus the names and phrases in this video, so the right viewers find it."""
+    base = [t.strip("#") for t in NICHE["tags"].split()]
+    text = " ".join([script.get("title", ""), script.get("hook", ""), script.get("intro", "")] +
+                    [s.get("headline", "") for s in script.get("stories", [])])
+    known = ["OpenAI", "Anthropic", "Claude", "ChatGPT", "Gemini", "Google", "Nvidia", "Microsoft", "Copilot", "Meta", "Llama", "Apple",
+             "Amazon", "Tesla", "xAI", "Grok", "DeepSeek", "Sora", "Midjourney", "Perplexity", "Mistral", "Intel", "AMD", "Samsung", "Huawei",
+             "Waymo", "Siri", "Alexa", "GPU", "AI agents", "robots", "chips", "data centers", "regulation", "jobs", "startup", "IPO"]
+    found = [k for k in known if re.search(r"\b" + re.escape(k) + r"\b", text, re.I)]
+    found += [n for n in dict.fromkeys(re.findall(r"\b([A-Z][a-z]+[A-Z][A-Za-z]*|[A-Z]{3,})\b", text)) if n not in found]
+    extra = {"ai": ["AI news", "AI news today", "artificial intelligence", "latest AI news", "AI updates", "tech news", "ChatGPT", "OpenAI"],
+             "india": ["share market", "personal finance India", "mutual funds"]}.get(TRACK, [])
+    tags, size = [], 0
+    for t in found + extra + base:
+        t = t[:30]
+        if t.lower() in {x.lower() for x in tags} or size + len(t) + 3 > 450:
+            continue
+        tags.append(t)
+        size += len(t) + 3
+    return tags
 
 
 def upload(video, script, source_name="", marks=(), thumb=None):
@@ -786,7 +809,7 @@ def upload(video, script, source_name="", marks=(), thumb=None):
     clean = lambda s: s.replace("<", "").replace(">", "")
     body = {
         "snippet": {"title": clean(script["title"])[:90], "description": clean(describe(script, source_name, marks)),
-                    "categoryId": NICHE["cat"], "defaultLanguage": NICHE.get("lang", "en-US"), "defaultAudioLanguage": NICHE.get("lang", "en-US")},
+                    "categoryId": NICHE["cat"], "tags": video_keywords(script), "defaultLanguage": NICHE.get("lang", "en-US"), "defaultAudioLanguage": NICHE.get("lang", "en-US")},
         "status": {"privacyStatus": "private", "publishAt": publish_time(datetime.now(timezone.utc)),
                    "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True},
     }
@@ -870,7 +893,8 @@ def main():
         marks = longform.starts(script["segs"], words)
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
         try:
-            thumb = longform.thumbnail(script["title"], OUT)
+            import scenes
+            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS") + " THIS WEEK", OUT, seed=len(script["title"]), kind="robot")
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     else:
@@ -878,6 +902,11 @@ def main():
         words = speak(" ".join(script[k] for k in ("hook", "body", "closer")), audio)
         used = [items[script["source_id"]]["link"]]
         name = items[script["source_id"]].get("outlet", "")
+        try:
+            import scenes
+            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="office")
+        except Exception as e:
+            print("thumbnail skipped:", type(e).__name__, e)
     import visuals
     visuals.use_theme(TRACK)
     if NICHE.get("language") == "Telugu":

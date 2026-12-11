@@ -469,6 +469,15 @@ def scene(kind, pen, data):
         pen.rect(0, DH * 0.78, DW, DH, (86, 88, 90), w=0)
         coins(pen, DW * 0.5, DH * 0.74, 1.7)
         return person(pen, DW * 0.5, ground - 30, cast[3], pose="cheeks", face="shock", scale=sc * 0.75)
+    if kind == "thumb":  # characters kept to the right so big words fit on the left
+        room(pen, (60, 70, 130), (30, 34, 70), night=True, with_window=False)
+        for i in range(14):
+            a = i * math.pi / 7
+            pen.poly([(DW * 0.72, DH * 0.55), (DW * 0.72 + 1500 * math.cos(a), DH * 0.55 + 1500 * math.sin(a)),
+                      (DW * 0.72 + 1500 * math.cos(a + 0.11), DH * 0.55 + 1500 * math.sin(a + 0.11))], (74, 86, 150), w=0)
+        pen.rect(0, DH * 0.84, DW, DH, (30, 34, 70), w=0)
+        robot(pen, DW * 0.9, DH * 0.98, scale=1.35, pose="point")
+        return person(pen, DW * 0.68, DH * 0.99, cast[0], pose="cheeks", face="shock", scale=1.75)
     # office (default): two people talking
     room(pen, (196, 170, 140), (132, 108, 88), night=data.get("night", False), with_window=not portrait)
     clock(pen, DW * 0.12, DH * 0.15)
@@ -582,3 +591,45 @@ def bubble(img, head, text, accent=(70, 170, 220)):
     for i, l in enumerate(lines):
         d.text((bx + 18, by + 12 + i * size * 1.25), l, font=f, fill=INK)
     return img
+
+
+def thumbnail(text, badge, out, seed=0, kind="robot"):
+    """Click-friendly cover (1280x720): a shocked character in a cartoon scene, big bold words, a coloured badge."""
+    from pathlib import Path
+    img, _ = beat_image("thumb", seed, 1280, 720, "shocked")
+    img = img.copy()
+    # soften the left side so the words stand out against any room
+    shade = Image.new("RGB", img.size, (0, 0, 0))
+    mask = Image.new("L", img.size, 0)
+    md = ImageDraw.Draw(mask)
+    for x in range(0, 760):
+        md.line((x, 0, x, 720), fill=int(150 * (1 - x / 760)))
+    img.paste(shade, (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    words = " ".join(text.replace("|", " ").split()[:7]).upper()
+    size = 132
+    while size > 70:
+        f = hand_font(size)
+        lines, cur = [], ""
+        for w_ in words.split():
+            t_ = (cur + " " + w_).strip()
+            if f.getlength(t_) > 700 and cur:
+                lines.append(cur)
+                cur = w_
+            else:
+                cur = t_
+        lines.append(cur)
+        if len(lines) <= 3:
+            break
+        size -= 8
+    y = 360 - len(lines) * size * 0.62
+    for n, line in enumerate(lines):
+        d.text((46, y), line, font=f, fill=(255, 214, 10) if n == 0 else "white", stroke_width=10, stroke_fill="black")
+        y += int(size * 1.15)
+    bf = hand_font(40)
+    bw = bf.getlength(badge) + 50
+    d.rounded_rectangle((40, 36, 40 + bw, 104), 20, fill=(220, 40, 50), outline="white", width=4)
+    d.text((40 + bw / 2, 70), badge, font=bf, fill="white", anchor="mm")
+    path = Path(out) / "thumb.jpg"
+    img.save(path, quality=90)
+    return path
