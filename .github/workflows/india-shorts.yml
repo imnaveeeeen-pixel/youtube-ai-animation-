@@ -5,6 +5,9 @@ on:
     - cron: "30 0 * * *"   # backup
     - cron: "0 12 * * *"   # evening Short
     - cron: "30 13 * * *"   # backup
+    - cron: "0 2 * * *"   # extra backup, the run skips if already done
+    - cron: "0 14 * * *"   # extra backup, the run skips if already done
+    - cron: "30 15 * * *"   # extra backup, the run skips if already done
   workflow_dispatch:
 permissions:
   contents: write
