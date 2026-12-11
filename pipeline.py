@@ -420,7 +420,7 @@ Rules: use ONLY facts from each story's own source; say who claims it when it is
 do not copy sentences; no invented numbers; never say how many stories there are; no fear-mongering;
 no promise the video does not keep. American English, upbeat friend talking to one person: "you",
 contractions, vivid verbs, short sentences. Do not read out web addresses.
-title: under 70 chars, specific and curious, true to the stories. intro: 40-60 words, a hook that teases
+title: under 70 chars, specific and curious, true to the stories, and naming the subjects of the top 2 or 3 stories (not only one) so it covers what the video is about. intro: 40-60 words, a hook that teases
 the top two stories, no greeting fluff. For each story: mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral: how the presenter reacts), headline (at most 8 words, shown on screen) and
 image (2-4 plain words to search a stock photo: a concrete visual, no brand names, no people names) and narration of 190-240 words (count them, never fewer than 170): what happened, one plain-words detail, why it matters to the
 viewer, and to finish a short section that starts with 'What this means for you:' giving a practical takeaway (what to watch, try or ignore). The takeaway is explained reasoning, not new facts or numbers. outro: 30-45 words, a specific question for the comments and a reason to subscribe.
@@ -894,7 +894,7 @@ def main():
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
         try:
             import scenes
-            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS") + " THIS WEEK", OUT, seed=len(script["title"]), kind="robot")
+            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=[s["headline"] for s in script["stories"]])
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     else:

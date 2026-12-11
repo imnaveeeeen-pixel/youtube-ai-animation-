@@ -593,7 +593,18 @@ def bubble(img, head, text, accent=(70, 170, 220)):
     return img
 
 
-def thumbnail(text, badge, out, seed=0, kind="robot"):
+def topic_label(headline):
+    small = {"A", "AN", "THE", "TO", "OF", "AS", "IS", "ARE", "AND", "FOR", "IN", "ON", "AT", "BY", "OVER", "WITH", "NOW", "ITS", "HAS", "HAVE"}
+    words = [w for w in headline.upper().replace(",", " ").split() if w not in small] or headline.upper().split()
+    out = ""
+    for w_ in words:
+        if len((out + " " + w_).strip()) > 22:
+            break
+        out = (out + " " + w_).strip()
+    return out or words[0][:22]
+
+
+def thumbnail(text, badge, out, seed=0, kind="robot", topics=None):
     """Click-friendly cover (1280x720): a shocked character in a cartoon scene, big bold words, a coloured badge."""
     from pathlib import Path
     img, _ = beat_image("thumb", seed, 1280, 720, "shocked")
@@ -606,6 +617,25 @@ def thumbnail(text, badge, out, seed=0, kind="robot"):
         md.line((x, 0, x, 720), fill=int(150 * (1 - x / 760)))
     img.paste(shade, (0, 0), mask)
     d = ImageDraw.Draw(img)
+    if topics:  # a roundup: show every topic so viewers see what is inside, not just the first story
+        topics = [topic_label(t) for t in topics if t.strip()][:4]
+        big = hand_font(104)
+        d.text((46, 124), "AI THIS WEEK", font=big, fill=(255, 214, 10), stroke_width=9, stroke_fill="black")
+        colours = [(214, 40, 52), (36, 112, 214), (30, 160, 90), (236, 130, 20)]
+        y = 262
+        tf = hand_font(46)
+        for n, t in enumerate(topics):
+            w_ = min(tf.getlength(t) + 56, 700)
+            d.rounded_rectangle((46, y, 46 + w_, y + 84), 22, fill=colours[n % 4], outline="white", width=5)
+            d.text((46 + 28, y + 42), t, font=tf, fill="white", anchor="lm", stroke_width=2, stroke_fill="black")
+            y += 104
+        bf = hand_font(40)
+        bw = bf.getlength(badge) + 50
+        d.rounded_rectangle((40, 36, 40 + bw, 104), 20, fill=(220, 40, 50), outline="white", width=4)
+        d.text((40 + bw / 2, 70), badge, font=bf, fill="white", anchor="mm")
+        path = Path(out) / "thumb.jpg"
+        img.save(path, quality=90)
+        return path
     words = " ".join(text.replace("|", " ").split()[:7]).upper()
     size = 132
     while size > 70:

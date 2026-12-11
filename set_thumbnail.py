@@ -11,7 +11,19 @@ title = found[0]["title"] if found else os.environ.get("TITLE", "AI News This We
 long = (found[0].get("track") == "long") if found else True
 print("title:", title, "| long:", long)
 out = Path("out"); out.mkdir(exist_ok=True)
-path = scenes.thumbnail(title, "AI NEWS THIS WEEK" if long else "AI NEWS", out, seed=len(title), kind="robot")
+topics = None
+if long:  # the chapter list in the video's own description names every story
+    import html, re, requests
+    try:
+        page = requests.get(f"https://www.youtube.com/watch?v={vid}", headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US"}, timeout=30).text
+        m = re.search(r'"shortDescription":"(.*?)","isCrawlable"', page, re.S)
+        text = json.loads('"' + m.group(1) + '"') if m else ""
+        topics = [re.sub(r"^\d+:\d+(:\d+)?\s+", "", l).strip() for l in text.splitlines() if re.match(r"^\d+:\d+", l.strip())]
+        topics = [t for t in topics if t.lower() not in ("intro", "wrap-up")]
+    except Exception as e:
+        print("could not read chapters:", e)
+    print("topics:", topics)
+path = scenes.thumbnail(title, "AI NEWS", out, seed=len(title), kind="robot", topics=topics or None)
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
