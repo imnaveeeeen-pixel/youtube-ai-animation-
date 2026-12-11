@@ -240,6 +240,38 @@ def fetch_news(seen):
                     break
         except Exception as e:
             print("feed skipped:", url, e)
+    if TRACK == "ai" and items:
+        rank_breakout(items)
+    return items
+
+
+STOP = set("the and for with from that this are was were will has have its new says say how why what who can after over into about more than out you your".split())
+
+
+def keywords(text):
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in STOP}
+
+
+def rank_breakout(items):
+    """Float the stories that are breaking out to the top: many outlets covering the same news, plus Hacker News points."""
+    import requests
+    try:
+        r = requests.get("https://hn.algolia.com/api/v1/search_by_date", timeout=30, params={
+            "tags": "story", "query": "AI", "hitsPerPage": 80,
+            "numericFilters": f"points>60,created_at_i>{int(time.time() - 72 * 3600)}"})
+        hits = [(h.get("title") or "", h.get("points") or 0, h.get("url") or "") for h in r.json().get("hits", [])]
+    except Exception as e:
+        print("Hacker News check skipped:", e)
+        hits = []
+    keys = [keywords(x["title"]) for x in items]
+    for i, x in enumerate(items):
+        outlets = {items[j]["outlet"] for j in range(len(items)) if j != i and len(keys[j] & keys[i]) >= 3}
+        points = max([p for t, p, u in hits if (u and u.split("?")[0] == x["link"].split("?")[0]) or len(keywords(t) & keys[i]) >= 3] or [0])
+        x["buzz"] = len(outlets) * 40 + points
+        x["buzz_note"] = f"{len(outlets) + 1} outlets, {points} Hacker News points"
+    items.sort(key=lambda x: -x["buzz"])
+    for x in items[:5]:
+        print(f"breakout {x['buzz']:>4}  {x['title'][:80]}  ({x['buzz_note']})")
     return items
 
 
@@ -379,9 +411,9 @@ RECENT_TITLES (do not repeat their pattern): {past}
 SOURCES:
 {sources}"""
 
-LONG_PROMPT = """You write a 5-minute YouTube news roundup about AI for a US audience, read aloud by a
-friendly host. Choose 5 DIFFERENT stories from SOURCES (prefer different outlets) that matter most to
-ordinary people's jobs, money, phones, school or safety, with the biggest story first. TRENDS shows what
+LONG_PROMPT = """You write a 9-minute YouTube news roundup about AI for a US audience, read aloud by a
+friendly host. Choose 6 DIFFERENT stories from SOURCES (prefer different outlets) that matter most to
+ordinary people's jobs, money, phones, school or safety, with the biggest story first. Sources tagged BREAKING OUT are being covered everywhere right now: lead with them. TRENDS shows what
 viewers watch now: use it for topic and title style, never as facts, never copy a title.
 OUR_BEST lists our own most viewed titles: lean toward what worked.
 Rules: use ONLY facts from each story's own source; say who claims it when it is a company claim;
@@ -390,8 +422,8 @@ no promise the video does not keep. American English, upbeat friend talking to o
 contractions, vivid verbs, short sentences. Do not read out web addresses.
 title: under 70 chars, specific and curious, true to the stories. intro: 40-60 words, a hook that teases
 the top two stories, no greeting fluff. For each story: mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral: how the presenter reacts), headline (at most 8 words, shown on screen) and
-image (2-4 plain words to search a stock photo: a concrete visual, no brand names, no people names) and narration of 120-160 words (count them, never fewer than 110): what happened, why it matters to the
-viewer, one plain-words detail. outro: 30-45 words, a specific question for the comments and a reason to subscribe.
+image (2-4 plain words to search a stock photo: a concrete visual, no brand names, no people names) and narration of 190-240 words (count them, never fewer than 170): what happened, one plain-words detail, why it matters to the
+viewer, and to finish a short section that starts with 'What this means for you:' giving a practical takeaway (what to watch, try or ignore). The takeaway is explained reasoning, not new facts or numbers. outro: 30-45 words, a specific question for the comments and a reason to subscribe.
 Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": ""}}
 TRENDS:
 {trends}
@@ -440,7 +472,8 @@ def money_prompt():
 
 def write_script(items, trends, winners, past, model):
     import requests
-    sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}) {x['title']} - {x['summary']}" for i, x in enumerate(items))
+    sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT: ' + x['buzz_note'] + ']' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
+                        for i, x in enumerate(items))
     base = (money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
@@ -490,8 +523,8 @@ def check_long(script, items):
         if not isinstance(script.get(key), str) or not script[key].strip():
             raise ValueError(f"missing {key}")
     stories = script.get("stories")
-    if not isinstance(stories, list) or not 4 <= len(stories) <= 6:
-        raise ValueError("need 4 to 6 stories")
+    if not isinstance(stories, list) or not (5 if TRACK == "ai" else 4) <= len(stories) <= 7:
+        raise ValueError("need 5 to 7 stories")
     seen, allowed, total = set(), set(), len(script["intro"].split()) + len(script["outro"].split())
     for s in stories:
         if not isinstance(s, dict) or not all(isinstance(s.get(k), str) and s[k].strip() for k in ("headline", "narration")):
@@ -501,7 +534,7 @@ def check_long(script, items):
             raise ValueError("unknown or repeated source")
         seen.add(sid)
         words = len(s["narration"].split())
-        if len(s["headline"].split()) > 10 or not 80 <= words <= 190:
+        if len(s["headline"].split()) > 10 or not (140 if TRACK == "ai" else 80) <= words <= 290:
             raise ValueError(f"headline or narration length out of range ({words} words)")
         source = items[sid]["title"] + " " + items[sid]["summary"]
         if numbers(s["headline"] + " " + s["narration"]) - numbers(source):
@@ -510,7 +543,7 @@ def check_long(script, items):
         total += words
     if len(script["title"]) > 90 or not 25 <= len(script["intro"].split()) <= 90 or not 15 <= len(script["outro"].split()) <= 70:
         raise ValueError("title, intro or outro length out of range")
-    if not 650 <= total <= 1250:
+    if not (1000 if TRACK == "ai" else 650) <= total <= 2000:
         raise ValueError(f"total length out of range ({total} words)")
     if NICHE.get("language") and not all(isinstance(s.get("english"), str) for s in script["stories"]):
         raise ValueError("missing english translation")
@@ -664,7 +697,7 @@ def render(script, audio, words):
     OUT.mkdir(exist_ok=True)
     total = duration(audio)
     if script.get("segs"):
-        if not 150 <= total <= 900:
+        if not (240 if TRACK == "ai" else 150) <= total <= 1080:
             raise ValueError(f"roundup is {total:.0f} seconds long")
         import longform
         return longform.render(script["segs"], audio, words, OUT)
