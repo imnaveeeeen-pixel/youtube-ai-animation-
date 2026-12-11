@@ -14,10 +14,26 @@ out = Path("out"); out.mkdir(exist_ok=True)
 topics = None
 if long:  # the chapter list in the video's own description names every story
     import html, re, requests
+    text = ""
+    key = os.environ.get("YT_API_KEY")
+    if key:
+        r = requests.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "snippet", "id": vid, "key": key}, timeout=30)
+        print("API status:", r.status_code, r.text[:120] if r.status_code != 200 else "")
+        items = r.json().get("items") if r.status_code == 200 else None
+        text = items[0]["snippet"]["description"] if items else ""
+    else:
+        print("no YT_API_KEY secret in this run")
     try:
+        if text:
+            raise StopIteration
         page = requests.get(f"https://www.youtube.com/watch?v={vid}", headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US"}, timeout=30).text
         m = re.search(r'"shortDescription":"(.*?)","isCrawlable"', page, re.S)
         text = json.loads('"' + m.group(1) + '"') if m else ""
+    except StopIteration:
+        pass
+    except Exception as e:
+        print("could not read chapters:", e)
+    try:
         topics = [re.sub(r"^\d+:\d+(:\d+)?\s+", "", l).strip() for l in text.splitlines() if re.match(r"^\d+:\d+", l.strip())]
         topics = [t for t in topics if t.lower() not in ("intro", "wrap-up")]
     except Exception as e:
