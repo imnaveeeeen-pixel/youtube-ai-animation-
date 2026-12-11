@@ -1,15 +1,23 @@
 {
  "dates": [
-  "2026-12-10:pm"
+  "2026-12-10:pm",
+  "2026-12-11:am"
  ],
  "links": [
-  "https://www.livemint.com/money/personal-finance/amfi-equity-mutual-fund-inflows-hit-a-3-5-year-low-in-nov-falling-79-what-drove-the-sharp-decline-experts-explain-11796898239012.html"
+  "https://www.livemint.com/money/personal-finance/amfi-equity-mutual-fund-inflows-hit-a-3-5-year-low-in-nov-falling-79-what-drove-the-sharp-decline-experts-explain-11796898239012.html",
+  "https://www.livemint.com/money/personal-finance/sovereign-gold-bond-redemption-rbi-fixes-12-894-early-exit-price-for-sgb-2019-20-series-i-investors-gain-up-to-309-11796949398386.html"
  ],
  "videos": [
   {
    "id": "oVxARry3eag",
    "title": "Equity Fund Inflows Hit 3.5-Year Low!",
    "track": "india"
+  },
+  {
+   "id": "J5V44S2iFmc",
+   "title": "RBI Fixes Sovereign Gold Bond Early Exit at \u20b912,894",
+   "track": "india",
+   "arm": "story"
   }
  ]
 }
