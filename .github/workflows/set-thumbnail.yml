@@ -1,0 +1,23 @@
+name: set-thumbnail
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "YouTube video id (the part after youtu.be/)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  thumb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: sudo apt-get update -q && sudo apt-get install -y fonts-comic-neue fonts-dejavu-core || true
+      - run: pip install pillow==13.0.0 numpy==2.5.3 google-api-python-client==2.203.0 google-auth==2.63.3
+      - run: python set_thumbnail.py "${{ github.event.inputs.video_id }}"
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_AI }}
