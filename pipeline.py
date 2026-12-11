@@ -94,7 +94,7 @@ if TRACK == "markets":
         "https://feeds.marketwatch.com/marketwatch/topstories",
     ]
 VOICE = os.getenv("VOICE") or NICHE["voice"]
-MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest"]
+MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]  # different models fail at different times
 FORMAT = os.getenv("FORMAT") or "short"
 MODE = os.getenv("MODE") or ""  # "breaking" = a Short about a story that just broke out; "evergreen" = a search-friendly explainer
 BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs (3 outlets, or 120 Hacker News points)
