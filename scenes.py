@@ -37,6 +37,8 @@ CAST = {
     "exec": dict(hair="short", hair_c=(60, 44, 36), skin=2, glasses=True, outfit=(34, 40, 70), tie=(90, 130, 180), suit=True),
     "doc": dict(hair="gray", hair_c=(190, 190, 195), skin=0, glasses=True, outfit=(235, 238, 240), tie=None, suit=False),
 }
+PALETTES = [((24, 32, 88), (60, 80, 170), (74, 96, 170)), ((110, 20, 30), (200, 50, 60), (190, 70, 80)), ((50, 24, 100), (120, 60, 190), (140, 90, 200)),
+            ((14, 70, 60), (30, 150, 110), (50, 170, 130)), ((120, 60, 10), (220, 130, 30), (230, 160, 70))]
 ORDER = ["host", "boss", "dev", "lead", "exec", "doc"]
 
 
@@ -469,15 +471,32 @@ def scene(kind, pen, data):
         pen.rect(0, DH * 0.78, DW, DH, (86, 88, 90), w=0)
         coins(pen, DW * 0.5, DH * 0.74, 1.7)
         return person(pen, DW * 0.5, ground - 30, cast[3], pose="cheeks", face="shock", scale=sc * 0.75)
-    if kind == "thumb":  # characters kept to the right so big words fit on the left
-        room(pen, (60, 70, 130), (30, 34, 70), night=True, with_window=False)
-        for i in range(14):
-            a = i * math.pi / 7
-            pen.poly([(DW * 0.72, DH * 0.55), (DW * 0.72 + 1500 * math.cos(a), DH * 0.55 + 1500 * math.sin(a)),
-                      (DW * 0.72 + 1500 * math.cos(a + 0.11), DH * 0.55 + 1500 * math.sin(a + 0.11))], (74, 86, 150), w=0)
-        pen.rect(0, DH * 0.84, DW, DH, (30, 34, 70), w=0)
+    if kind == "thumb":  # covers vary in layout, colours and characters; people stay on the right so big words fit on the left
+        style, pal = seed % 4, PALETTES[(seed // 4) % len(PALETTES)]
+        pen.gradient(pal[0], pal[1])
+        pen.rect(0, DH * 0.86, DW, DH, pal[0], w=0)
+        who = cast[0]
+        if style == 1:  # big question mark, a puzzled person
+            pen.text(DW * 0.76, DH * 0.46, "?", 700, pal[2], stroke=0)
+            return person(pen, DW * 0.72, DH * 0.99, who, pose="shrug", face="worry", scale=1.75)
+        if style == 2:  # versus: robot against a person
+            pen.poly([(DW * 0.58, 0), (DW, 0), (DW, DH), (DW * 0.5, DH)], pal[2], w=0)
+            robot(pen, DW * 0.66, DH * 0.99, scale=1.45, pose="stand")
+            h = person(pen, DW * 0.9, DH * 0.99, who, pose="cheer", face="shock", scale=1.5)
+            pen.ellipse(DW * 0.77, DH * 0.5, 46, 46, (250, 214, 10))
+            pen.text(DW * 0.77, DH * 0.5, "VS", 40, INK)
+            return h
+        if style == 3:  # screen with a chart, a shocked person next to it
+            pen.rect(DW * 0.6, DH * 0.2, DW * 0.98, DH * 0.62, (20, 26, 40), r=10, w=4)
+            pen.line([(DW * 0.63, DH * 0.55), (DW * 0.7, DH * 0.45), (DW * 0.76, DH * 0.5), (DW * 0.84, DH * 0.34), (DW * 0.93, DH * 0.27)], (60, 220, 120), 10)
+            pen.poly([(DW * 0.93, DH * 0.23), (DW * 0.96, DH * 0.3), (DW * 0.89, DH * 0.3)], (60, 220, 120), w=0)
+            return person(pen, DW * 0.72, DH * 0.99, who, pose="cheeks", face="shock", scale=1.6)
+        for i in range(14):  # rays
+            ang = i * math.pi / 7
+            pen.poly([(DW * 0.72, DH * 0.55), (DW * 0.72 + 1500 * math.cos(ang), DH * 0.55 + 1500 * math.sin(ang)),
+                      (DW * 0.72 + 1500 * math.cos(ang + 0.11), DH * 0.55 + 1500 * math.sin(ang + 0.11))], pal[2], w=0)
         robot(pen, DW * 0.9, DH * 0.98, scale=1.35, pose="point")
-        return person(pen, DW * 0.68, DH * 0.99, cast[0], pose="cheeks", face="shock", scale=1.75)
+        return person(pen, DW * 0.68, DH * 0.99, who, pose="cheeks", face="shock", scale=1.75)
     # office (default): two people talking
     room(pen, (196, 170, 140), (132, 108, 88), night=data.get("night", False), with_window=not portrait)
     clock(pen, DW * 0.12, DH * 0.15)
@@ -607,6 +626,9 @@ def topic_label(headline):
 def thumbnail(text, badge, out, seed=0, kind="robot", topics=None):
     """Click-friendly cover (1280x720): a shocked character in a cartoon scene, big bold words, a coloured badge."""
     from pathlib import Path
+    low = text.lower()  # pick the layout that suits the title
+    pick_style = 1 if "?" in text else 2 if re.search(r"\bvs\.?\b|versus", low) else 3 if re.search(r"\d|\$|billion|million|record", low) else seed % 4
+    seed = seed - seed % 4 + pick_style
     img, _ = beat_image("thumb", seed, 1280, 720, "shocked")
     img = img.copy()
     # soften the left side so the words stand out against any room
@@ -643,7 +665,7 @@ def thumbnail(text, badge, out, seed=0, kind="robot", topics=None):
         lines, cur = [], ""
         for w_ in words.split():
             t_ = (cur + " " + w_).strip()
-            if f.getlength(t_) > 700 and cur:
+            if f.getlength(t_) > 640 and cur:
                 lines.append(cur)
                 cur = w_
             else:

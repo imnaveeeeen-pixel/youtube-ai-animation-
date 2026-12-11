@@ -1,0 +1,42 @@
+"""Which of our videos are live, their views, and whether the custom thumbnail is showing. Needs the YT_API_KEY secret."""
+import io, json, os, re
+from pathlib import Path
+
+import requests
+from PIL import Image
+
+key = os.environ["YT_API_KEY"]
+videos = json.loads(Path("state/history_ai.json").read_text())["videos"]
+ids = [v["id"] for v in videos]
+rows = {}
+for i in range(0, len(ids), 50):
+    r = requests.get("https://www.googleapis.com/youtube/v3/videos", timeout=30,
+                     params={"part": "snippet,status,statistics,contentDetails", "id": ",".join(ids[i:i + 50]), "key": key})
+    print("API", r.status_code, r.text[:150] if r.status_code != 200 else "")
+    for it in r.json().get("items", []):
+        rows[it["id"]] = it
+print(f"\n{len(rows)} of {len(ids)} videos are public (the rest are scheduled, private or deleted)\n")
+shorts, longs = [], []
+for v in videos:
+    it = rows.get(v["id"])
+    if not it:
+        print(f"NOT PUBLIC YET  {v['id']}  {v['title'][:60]}")
+        continue
+    st, dur = it["statistics"], it["contentDetails"]["duration"]
+    m = re.match(r"PT(?:(\d+)M)?(?:(\d+)S)?", dur)
+    secs = int(m.group(1) or 0) * 60 + int(m.group(2) or 0)
+    views, likes, comments = int(st.get("viewCount", 0)), int(st.get("likeCount", 0)), int(st.get("commentCount", 0))
+    custom = "?"
+    try:  # our covers have a red badge at the top left; YouTube's own frames do not
+        img = Image.open(io.BytesIO(requests.get(f"https://i.ytimg.com/vi/{v['id']}/maxresdefault.jpg", timeout=30).content)).convert("RGB")
+        px = img.resize((1280, 720)).getpixel((70, 70))
+        custom = "yes" if px[0] > 180 and px[1] < 90 and px[2] < 100 else "no"
+    except Exception:
+        pass
+    print(f"LIVE {v['id']} | {views:>5} views {likes:>3} likes {comments:>2} comments | {secs//60}:{secs%60:02d} | custom thumbnail: {custom} | {it['snippet']['title'][:55]}")
+    (shorts if secs <= 62 else longs).append(views)
+print()
+if shorts:
+    print(f"SHORTS: {len(shorts)} public, {sum(shorts)} total views, average {sum(shorts)/len(shorts):.0f}, best {max(shorts)}")
+if longs:
+    print(f"LONG VIDEOS: {len(longs)} public, {sum(longs)} total views")

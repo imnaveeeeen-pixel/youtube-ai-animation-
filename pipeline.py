@@ -99,6 +99,8 @@ FORMAT = os.getenv("FORMAT") or "short"
 MODE = os.getenv("MODE") or ""  # "breaking" = a Short about a story that just broke out; "evergreen" = a search-friendly explainer
 BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs (3 outlets, or 120 Hacker News points)
 QUESTION = ""
+BLONG = MODE == "breaking" and FORMAT == "long"  # the detailed 3-minute video about a breaking story
+FALLBACK_UTC = {"short": 21, "long": 18}  # if nothing broke out by then, cover the day's top story anyway so the channel never goes quiet
 EVERGREEN = [  # real questions people search for; each becomes one explainer built from recent reporting
     {"q": "Will AI take your job?", "kw": ["jobs", "layoff", "workers", "employment", "automation", "hiring"]},
     {"q": "What is an AI agent and how does it work?", "kw": ["agent", "agents", "autonomous", "assistant"]},
@@ -449,6 +451,24 @@ RECENT_TITLES (do not repeat their pattern): {past}
 SOURCES:
 {sources}"""
 
+BREAKING_LONG_PROMPT = """You write a detailed 3-minute YouTube video about ONE breaking AI story for a US audience, read aloud by a
+friendly host. SOURCES are reports about this same story (the first is the main one). Use ONLY facts in the sources; say who claims it when it is a company claim;
+do not copy sentences; no invented numbers; no fear-mongering; American English, upbeat friend talking to one person: "you", contractions, short sentences. Do not read out web addresses.
+title: under 70 characters, specific, honest, starts with the main subject.
+intro: 25-45 words: what just happened, and why you should care.
+Exactly 3 sections (stories): 1 "What happened" (the facts, who, when), 2 "The details" (context, numbers, what each side says), 3 "What it means for you" (practical reasoning for jobs, money, phones, school or safety: no new facts or numbers).
+For each: source_id (any source that supports it, repeats allowed), mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral), headline (at most 6 words, shown on screen),
+image (2-4 plain words) and narration of 110-150 words (never fewer than 95).
+outro: 20-35 words: a specific question for the comments and a reason to subscribe.
+Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": ""}}
+TRENDS:
+{trends}
+OUR_BEST:
+{winners}
+RECENT_TITLES (do not repeat their pattern): {past}
+SOURCES:
+{sources}"""
+
 LONG_PROMPT = """You write a 9-minute YouTube news roundup about AI for a US audience, read aloud by a
 friendly host. Choose 6 DIFFERENT stories from SOURCES (prefer different outlets) that matter most to
 ordinary people's jobs, money, phones, school or safety, with the biggest story first. Sources tagged BREAKING OUT are being covered everywhere right now: lead with them. TRENDS shows what
@@ -491,7 +511,7 @@ def extra_rules():
             "plain words right away. One idea per sentence. Use a small everyday comparison when it helps.")
     if MODE == "breaking":
         text += ("\nBREAKING: this story broke in the last few hours. The hook states what just happened in its first words and makes clear it is "
-                 "happening now. Stay careful: report only what the source says, and say who claims it.")
+                 "happening now. Explain it simply, as if to a friend who knows nothing about AI. Stay careful: report only what the source says, and say who claims it.")
     if ARM:
         text += f"\nHOOK STYLE for this video: {HOOKS[ARM]}."
     lang = NICHE.get("language")
@@ -515,7 +535,7 @@ def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT: ' + x['buzz_note'] + ']' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
                         for i, x in enumerate(items))
-    base = (EVERGREEN_PROMPT if MODE == "evergreen"
+    base = (EVERGREEN_PROMPT if MODE == "evergreen" else BREAKING_LONG_PROMPT if BLONG
             else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
@@ -565,27 +585,27 @@ def check_long(script, items):
         if not isinstance(script.get(key), str) or not script[key].strip():
             raise ValueError(f"missing {key}")
     stories = script.get("stories")
-    if not isinstance(stories, list) or not (5 if TRACK == "ai" else 4) <= len(stories) <= 7:
-        raise ValueError("need 5 to 7 stories")
+    if not isinstance(stories, list) or not (3 if BLONG else 5 if TRACK == "ai" else 4) <= len(stories) <= (3 if BLONG else 7):
+        raise ValueError("wrong number of stories")
     seen, allowed, total = set(), set(), len(script["intro"].split()) + len(script["outro"].split())
     for s in stories:
         if not isinstance(s, dict) or not all(isinstance(s.get(k), str) and s[k].strip() for k in ("headline", "narration")):
             raise ValueError("story missing headline or narration")
         sid = s.get("source_id")
-        if type(sid) is not int or not 0 <= sid < len(items) or sid in seen:
+        if type(sid) is not int or not 0 <= sid < len(items) or (sid in seen and not BLONG):
             raise ValueError("unknown or repeated source")
         seen.add(sid)
         words = len(s["narration"].split())
-        if len(s["headline"].split()) > 10 or not (140 if TRACK == "ai" else 80) <= words <= 290:
+        if len(s["headline"].split()) > 10 or not (95 if BLONG else 140 if TRACK == "ai" else 80) <= words <= (170 if BLONG else 290):
             raise ValueError(f"headline or narration length out of range ({words} words)")
         source = items[sid]["title"] + " " + items[sid]["summary"]
         if numbers(s["headline"] + " " + s["narration"]) - numbers(source):
             raise ValueError("numbers not found in a story's source")
         allowed |= numbers(source)
         total += words
-    if len(script["title"]) > 90 or not 25 <= len(script["intro"].split()) <= 90 or not 15 <= len(script["outro"].split()) <= 70:
+    if len(script["title"]) > 90 or not 20 <= len(script["intro"].split()) <= 90 or not 12 <= len(script["outro"].split()) <= 70:
         raise ValueError("title, intro or outro length out of range")
-    if not (900 if TRACK == "ai" else 650) <= total <= 2000:
+    if not (340 if BLONG else 900 if TRACK == "ai" else 650) <= total <= 2000:
         raise ValueError(f"total length out of range ({total} words)")
     if MODE == "evergreen":
         faq = script.get("faq")
@@ -777,7 +797,7 @@ def render(script, audio, words):
 # ---------- upload ----------
 def publish_time(now):
     if MODE == "breaking":  # news is only worth something while it is fresh
-        return (now + timedelta(minutes=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return (now + timedelta(minutes=45 if FORMAT == "long" else 12)).strftime("%Y-%m-%dT%H:%M:%SZ")
     local = now.astimezone(PUB_TZ)
     target = local.replace(hour=PUBLISH_HOUR_ET, minute=0, second=0, microsecond=0)
     if target <= local + timedelta(minutes=15):
@@ -893,6 +913,29 @@ def sample():
     print(render(script, audio, []))
 
 
+def breaking_check():
+    """Cheap test run every 15 minutes: is there a story worth a Short and a 3-minute video right now? Writes GitHub outputs."""
+    history = load_history()
+    now = datetime.now(PUB_TZ)
+    today = now.date().isoformat()
+    go = {}
+    for kind_b in ("short", "long"):
+        n = sum(1 for d in history["dates"] if d.startswith(f"{today}:brk-{kind_b}"))
+        last = history.get(f"last_brk_{kind_b}")
+        if n >= 2 or (last and (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < 3 * 3600):
+            go[kind_b] = False
+            continue
+        floor = 0 if n == 0 and datetime.now(timezone.utc).hour >= FALLBACK_UTC[kind_b] else BREAKING_MIN
+        seen = set(history.get("breaking_long_links" if kind_b == "long" else "links", []))
+        items = fetch_news(seen)
+        go[kind_b] = any(x.get("buzz", 0) >= floor for x in items)
+    print("breaking check:", go)
+    out = os.getenv("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as f:
+            f.write(f"short={str(go['short']).lower()}\nlong={str(go['long']).lower()}\nany={str(any(go.values())).lower()}\n")
+
+
 def main():
     if "--sample" in sys.argv:
         return sample()
@@ -908,13 +951,14 @@ def main():
     now = datetime.now(PUB_TZ)
     today = now.date().isoformat()
     if MODE == "breaking":
-        n = sum(1 for d in history["dates"] if d.startswith(f"{today}:breaking"))
-        last = history.get("last_breaking")
+        kind_b = "long" if FORMAT == "long" else "short"
+        n = sum(1 for d in history["dates"] if d.startswith(f"{today}:brk-{kind_b}"))
+        last = history.get(f"last_brk_{kind_b}")
         if n >= 2:
-            return print("Enough breaking Shorts today.")
-        if last and (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < 4 * 3600:
-            return print("A breaking Short went out recently.")
-        done = f"{today}:breaking{n + 1}"
+            return print("Enough breaking videos today.")
+        if last and (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < 3 * 3600:
+            return print("A breaking video went out recently.")
+        done = f"{today}:brk-{kind_b}{n + 1}"
     elif MODE == "evergreen":
         done = f"{today}:evergreen"
     elif TRACK == "markets":
@@ -927,21 +971,33 @@ def main():
         done = f"{today}:{SLOT}"
     if done in history["dates"] or (done == f"{today}:am" and today in history["dates"]):  # plain date = older format
         return print("Already uploaded for this slot.")
-    key = "evergreen_links" if MODE == "evergreen" else "long_links" if FORMAT == "long" else "links"
+    key = "evergreen_links" if MODE == "evergreen" else "breaking_long_links" if BLONG else "long_links" if FORMAT == "long" else "links"
     items = fetch_news(set(history.get(key, [])))
     if MODE == "breaking":
-        items = [x for x in items if x.get("buzz", 0) >= BREAKING_MIN][:3]
-        if not items:
+        floor = BREAKING_MIN
+        if n == 0 and datetime.now(timezone.utc).hour >= FALLBACK_UTC[kind_b]:
+            floor = 0  # nothing broke out today: still cover the top story so the channel keeps posting
+        top = [x for x in items if x.get("buzz", 0) >= floor][:1]
+        if not top:
             return print("No breaking story right now.")
+        if BLONG:  # add other reports on the same story for depth
+            words_top = {w for w in re.findall(r"[a-z0-9]{4,}", top[0]["title"].lower())}
+            related = [x for x in items if x is not top[0] and len(words_top & set(re.findall(r"[a-z0-9]{4,}", x["title"].lower()))) >= 2]
+            items = top + related[:3]
+        else:
+            items = top
     global QUESTION
     if MODE == "evergreen":
         covered = history.get("evergreen_used", [])
-        topic = next((t for t in EVERGREEN if t["q"] not in covered), EVERGREEN[len(covered) % len(EVERGREEN)])
+        def covers(t):
+            return [x for x in items if any(k in (x["title"] + " " + x["summary"]).lower() for k in t["kw"])]
+        pool = [t for t in EVERGREEN if t["q"] not in covered] or EVERGREEN
+        topic = max(pool, key=lambda t: len(covers(t)))  # the question with the most relevant reporting, so sections stay on topic
         QUESTION = topic["q"]
-        hits = [x for x in items if any(k in (x["title"] + " " + x["summary"]).lower() for k in topic["kw"])]
+        hits = covers(topic)
         items = (hits + [x for x in items if x not in hits])[:12]
         print("evergreen question:", QUESTION, "| relevant sources:", len(hits))
-    if len(items) < (6 if FORMAT == "long" else 1):
+    if len(items) < (6 if FORMAT == "long" and not BLONG else 1):
         sys.exit("Not enough fresh news from the feeds.")  # fail loudly so GitHub emails you
     global ARM
     trends, winners = research(history)
@@ -966,9 +1022,7 @@ def main():
         import longform
         longform.LABEL = NICHE.get("label", "NEWS")
         script["segs"] = longform.segments(script, items)
-        photos, script["credits"] = fetch_photos(script)
-        for seg, photo in zip(script["segs"], photos):
-            seg["photo"] = photo
+        script["credits"] = []  # the cartoon scenes are drawn by the code, so no stock photos are needed
         words = speak(" ".join(s["text"] for s in script["segs"]), audio)
         marks = longform.starts(script["segs"], words)
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
@@ -978,7 +1032,7 @@ def main():
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     else:
-        script["photos"], script["credits"] = fetch_photos(script)
+        script["photos"], script["credits"] = [None] * 4, []
         words = speak(" ".join(script[k] for k in ("hook", "body", "closer")), audio)
         used = [items[script["source_id"]]["link"]]
         name = items[script["source_id"]].get("outlet", "")
@@ -1006,7 +1060,7 @@ def main():
     if MODE == "evergreen":
         history["evergreen_used"] = (history.get("evergreen_used", []) + [QUESTION])[-60:]
     if MODE == "breaking":
-        history["last_breaking"] = datetime.now(timezone.utc).isoformat()
+        history[f"last_brk_{kind_b}"] = datetime.now(timezone.utc).isoformat()
     history["dates"] = (history["dates"] + [done])[-120:]
     history[key] = (history.get(key, []) + used)[-300:]
     history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind, "arm": ARM,
@@ -1016,4 +1070,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--breaking-check" in sys.argv:
+        breaking_check()
+    else:
+        main()

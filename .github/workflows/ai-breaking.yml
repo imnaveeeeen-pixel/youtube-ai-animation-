@@ -1,7 +1,7 @@
 name: ai-breaking
 on:
   schedule:
-    - cron: "7 * * * *"   # every hour: only posts when a story is breaking out right now
+    - cron: "*/15 * * * *"   # every 15 minutes: a cheap check first, the heavy work only when a story is breaking out
   workflow_dispatch:
 permissions:
   contents: write
@@ -9,53 +9,76 @@ concurrency: ai-channel
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: |
+          cache: pip
+      - name: Quick check for a breaking story
+        id: gate
+        run: |
+          pip install feedparser==6.0.14 requests==2.34.2 numpy==2.5.3 pillow==13.0.0
+          python pipeline.py --breaking-check
+        env:
+          TRACK: ai
+          MODE: breaking
+          FORMAT: short
+      - name: Install video tools
+        if: steps.gate.outputs.any == 'true'
+        run: |
           for i in 1 2 3 4; do
             sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-comic-neue && break
             echo "apt failed, retrying"; sleep 15
           done
           ffmpeg -version | head -1
-      - run: pip install -r requirements.txt
+          pip install -r requirements.txt
       - uses: actions/cache@v4
+        if: steps.gate.outputs.any == 'true'
         with:
           path: models
           key: kokoro-v1.0
       - name: Get voice model
+        if: steps.gate.outputs.any == 'true'
         run: |
           mkdir -p models
           B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
           for f in kokoro-v1.0.onnx voices-v1.0.bin; do
             [ -f models/$f ] || { curl -fsSL --retry 5 -o models/$f.part $B/$f && mv models/$f.part models/$f; }
           done
-      - name: Check for a breaking story and post a Short
-        run: |
-          # Until the keys are saved, scheduled runs skip quietly. Manual runs still show the error.
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && { [ -z "$YT_REFRESH_TOKEN" ] || [ -z "$GEMINI_API_KEY" ]; }; then
-            echo "Setup not finished, skipping."
-            exit 0
-          fi
-          python pipeline.py
+      - name: Breaking Short (simple, 12 minutes to publish)
+        if: steps.gate.outputs.short == 'true'
+        run: python pipeline.py
         env:
           TRACK: ai
-          FORMAT: short
           MODE: breaking
+          FORMAT: short
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_AI }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Breaking 3-minute video (detailed)
+        if: steps.gate.outputs.long == 'true'
+        run: python pipeline.py
+        env:
+          TRACK: ai
+          MODE: breaking
+          FORMAT: long
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_AI }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
       - name: Save history
+        if: always()
         run: |
           [ -f state/history_ai.json ] || exit 0
           git config user.name bot
