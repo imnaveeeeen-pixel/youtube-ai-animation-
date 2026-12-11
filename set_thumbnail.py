@@ -11,8 +11,8 @@ title = found[0]["title"] if found else os.environ.get("TITLE", "AI News This We
 long = (found[0].get("track") == "long") if found else True
 print("title:", title, "| long:", long)
 out = Path("out"); out.mkdir(exist_ok=True)
-topics = None
-if long:  # the chapter list in the video's own description names every story
+topics = (found[0].get("topics") if found else None)
+if long and not topics:  # the chapter list in the video's own description names every story
     import html, re, requests
     text = ""
     key = os.environ.get("YT_API_KEY")
@@ -38,7 +38,7 @@ if long:  # the chapter list in the video's own description names every story
         topics = [t for t in topics if t.lower() not in ("intro", "wrap-up")]
     except Exception as e:
         print("could not read chapters:", e)
-    print("topics:", topics)
+print("topics:", topics)
 path = scenes.thumbnail(title, "AI NEWS", out, seed=len(title), kind="robot", topics=topics or None)
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build

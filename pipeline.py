@@ -925,7 +925,8 @@ def main():
         meta.share(video, f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech", publish_time(datetime.now(timezone.utc)))
     history["dates"] = (history["dates"] + [done])[-120:]
     history[key] = (history.get(key, []) + used)[-300:]
-    history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind, "arm": ARM}])[-90:]
+    history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind, "arm": ARM,
+                                                         **({"topics": [s["headline"] for s in script["stories"]]} if script.get("stories") else {})}])[-90:]
     save_history(history)
     print("Scheduled https://youtu.be/" + video_id)
 
