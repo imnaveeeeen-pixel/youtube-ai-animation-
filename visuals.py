@@ -373,7 +373,24 @@ def add_whooshes(samples, rate, times):
         a = max(int((t - TRANSITION / 2) * rate), 0)
         end = min(a + n, len(out))
         out[a:end] += whoosh[:end - a]
-    return np.clip(out, -1, 1)
+    return np.clip(out + music_bed(len(out), rate), -1, 1)
+
+
+def music_bed(n, rate):
+    """Quiet generated pad (soft chords that slowly change) so the video is not just a voice on silence. No copyright issues."""
+    t = np.arange(n) / rate
+    chords = [(110, 130.8, 164.8), (87.3, 130.8, 174.6), (98, 123.5, 147), (82.4, 123.5, 164.8)]
+    bed = np.zeros(n)
+    seg = 12.0
+    for i, chord in enumerate(chords * (int(n / rate / (seg * 4)) + 2)):
+        a, b = int(i * seg * rate), int(min((i + 1) * seg * rate + rate, n))
+        if a >= n:
+            break
+        x = t[a:b] - i * seg
+        env = np.clip(np.minimum(x / 2.5, (seg + 1 - x) / 2.5), 0, 1)
+        bed[a:b] += env * sum(np.sin(2 * math.pi * f * x) + 0.4 * np.sin(2 * math.pi * 2 * f * x + 1) for f in chord)
+    bed *= 0.6 + 0.4 * np.sin(2 * math.pi * 0.11 * t)
+    return (bed / (np.abs(bed).max() + 1e-9) * 0.05).astype(np.float32)
 
 
 def frames(script, words, levels, total):

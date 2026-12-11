@@ -61,7 +61,7 @@ def photo_frame(path, i, since):
     return base.resize((W, H), Image.BILINEAR, box=(left, (base.height - h) / 2, left + w, (base.height - h) / 2 + h))
 
 
-def scene(segs, k, t, since, group, active, talk):
+def main_scene(segs, k, t, since, group, active, talk):
     seg = segs[k]
     _, top, bottom, accent = THEMES[k % 4]
     photo = seg.get("photo")
@@ -134,6 +134,70 @@ def scene(segs, k, t, since, group, active, talk):
     return img
 
 
+BEAT = 3.4  # seconds before the picture changes again, so something new appears about every 3 to 4 seconds
+BEAT_MOODS = ["neutral", "thinking", "shocked", "excited", "worried", "happy"]
+
+
+def card_scene(phrase, shown, t):
+    """Black card with the line being said, typed out as the voice reads it (like the reference's dramatic lines)."""
+    img = Image.new("RGB", (W, H), (6, 6, 8))
+    d = ImageDraw.Draw(img)
+    text = " ".join(phrase[:shown]) or " "
+    f, lines = fit(" ".join(phrase), 74, 1000, 3)
+    full = " ".join(phrase)
+    y = H // 2 - len(lines) * int(f.size * 1.25) // 2
+    done = 0
+    for line in lines:
+        x = W / 2 - f.getlength(line) / 2
+        for word in line.split():
+            if done < shown:
+                d.text((x, y), word, font=f, fill="white")
+            x += f.getlength(word + " ")
+            done += 1
+        y += int(f.size * 1.25)
+    return img
+
+
+def closeup_scene(segs, k, t, since, group, active, talk, beat):
+    seg = segs[k]
+    _, top, bottom, accent = THEMES[(k + beat) % 4]
+    photo = seg.get("photo")
+    img = photo_frame(photo, (k + beat) % 4, since) if photo else background((k + beat) % 4).copy()
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 560, W, H), fill=top)
+    mood = BEAT_MOODS[(k + beat) % len(BEAT_MOODS)]
+    zoom = 1.05 + 0.08 * min((since % BEAT) / BEAT, 1)  # slow push-in
+    doodle.draw(img, mood, mood, t, 9.0, talk, 640 + (-150 if beat % 2 else 150), 650, accent, scale=zoom, run=0, lift=0)
+    d = ImageDraw.Draw(img)
+    f, lines = fit(" ".join(group), 60, 1120, 1)
+    d.rounded_rectangle((60, 594, 1220, 690), 30, fill=(10, 10, 20), outline=accent, width=4)
+    x = 640 - f.getlength(lines[0]) / 2
+    for n, word in enumerate(lines[0].split()):
+        d.text((x, 612 - (8 if n == active else 0)), word, font=f, fill=YELLOW if n == active else "white")
+        x += f.getlength(word + " ")
+    return img
+
+
+def scene(segs, k, t, since, group, active, talk, phrase=(), shown=0):
+    beat = int(since / BEAT) if k else 0
+    if beat == 0 or segs[k]["kind"] == "intro" and beat == 0:
+        return main_scene(segs, k, t, since, group, active, talk)
+    kind = beat % 3
+    if kind == 1:
+        return closeup_scene(segs, k, t, since, group, active, talk, beat)
+    if kind == 2 and phrase:
+        return card_scene(phrase, shown, t)
+    return main_scene(segs, k, t, since - 0.0, group, active, talk)
+
+
+def punch(old, new, k):
+    """Quick zoom cut between the changing pictures inside one story."""
+    z = 1 + 0.12 * (1 - k)
+    big = new.resize((int(W * z), int(H * z)), Image.BILINEAR)
+    left, top = (big.width - W) // 2, (big.height - H) // 2
+    return Image.blend(old, big.crop((left, top, left + W, top + H)), min(1, k * 2.5))
+
+
 def transition(old, new, kind, k):
     k = k * k * (3 - 2 * k)
     if kind % 3 == 0:  # whip slide
@@ -174,9 +238,15 @@ def frames(segs, words, levels, total):
         talk = talk * 0.35 + float(levels[n]) * 0.65
         since = t - marks[k]
         group = [x[1] for x in words[w // 3 * 3:w // 3 * 3 + 3]]
-        img = scene(segs, k, t, since if k else t, group, w % 3, talk)
+        lo = w // 8 * 8
+        phrase = [x[1] for x in words[lo:lo + 8]]
+        img = scene(segs, k, t, since if k else t, group, w % 3, talk, phrase, w - lo + 1)
+        beat = int(since / BEAT) if k else 0
+        into = since - beat * BEAT if k else 9
         if k and since < TRANSITION and last is not None:
             img = transition(last, img, k - 1, since / TRANSITION)
+        elif k and beat > 0 and into < 0.2 and last is not None:
+            img = punch(last, img, into / 0.2)
         else:
             last = img
         ImageDraw.Draw(img := img.copy()).rectangle((0, 0, int(W * t / total), 8), fill=YELLOW)

@@ -40,9 +40,9 @@ NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),
-    "india": dict(voice="telugu", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
-                  tz="Asia/Kolkata", region="IN", lang="te-IN", language="Telugu", label="MONEY", market="India",
-                  tags="#PersonalFinance #StockMarket #Nifty #SIP #India #Telugu",
+    "india": dict(voice="bm_george", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
+                  tz="Asia/Kolkata", region="IN", lang="en-IN", label="MONEY", market="India",
+                  tags="#PersonalFinance #StockMarket #Nifty #SIP #India",
                   feeds=["https://www.rbi.org.in/pressreleases_rss.xml", "https://www.sebi.gov.in/sebirss.xml",
                          "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
                          "https://economictimes.indiatimes.com/wealth/rssfeeds/837555174.cms",
@@ -616,14 +616,25 @@ def speak(text, path):
     """US voice from the open Kokoro model, run locally. Returns (start_second, word) pairs."""
     import numpy as np
     import soundfile as sf
-    if VOICE == "telugu":
-        import tts as telugu
-        say = telugu.synth
-    else:
-        from kokoro_onnx import Kokoro
-        models = Path(os.getenv("KOKORO_DIR") or "models")
-        engine = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
-        say = lambda s: engine.create(s, voice=VOICE, speed=1.08, lang="en-gb" if VOICE.startswith("b") else "en-us")
+    import tts
+    edge_voice = tts.voice_for(VOICE)
+    state = {"engine": None}
+
+    def kokoro(s):
+        if state["engine"] is None:
+            from kokoro_onnx import Kokoro
+            models = Path(os.getenv("KOKORO_DIR") or "models")
+            state["engine"] = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
+        return state["engine"].create(s, voice=VOICE, speed=1.08, lang="en-gb" if VOICE.startswith("b") else "en-us")
+
+    def say(s):
+        if edge_voice and not state.get("edge_dead"):
+            try:
+                return tts.synth(s, edge_voice)
+            except Exception as e:
+                state["edge_dead"] = True
+                print("natural voice failed, using Kokoro:", type(e).__name__, str(e)[:100])
+        return kokoro(s)
     audio, words, start, rate = [], [], 0.0, 24000
     for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
         samples, rate = say(sentence)
