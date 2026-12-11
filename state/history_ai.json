@@ -6,7 +6,8 @@
   "2026-12-10:am",
   "2026-12-10:pm",
   "2026-12-11:long",
-  "2026-12-11:am"
+  "2026-12-11:am",
+  "2026-12-11:evergreen"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -53,6 +54,20 @@
    "title": "Google Engineer Quits Over AI Weapons Shift",
    "track": "ai",
    "arm": "myth"
+  },
+  {
+   "id": "_mhrudzeKYw",
+   "title": "Will AI take your job? The truth about what's changing",
+   "track": "long",
+   "arm": "shock",
+   "topics": [
+    "Do computers create more network traffic?",
+    "How do digital agents speed up office tasks?",
+    "Can super intelligence help hospitals?",
+    "How much water and electricity do queries use?",
+    "Are coding agents getting better updates?",
+    "What safeguards stop harmful conversations?"
+   ]
   }
  ],
  "long_links": [
@@ -67,5 +82,16 @@
   "https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/",
   "https://openai.com/index/investing-in-san-francisco-housing",
   "https://blog.google/products-and-platforms/products/search/search-live-visual-responses-gemini-4-live/"
+ ],
+ "evergreen_used": [
+  "Will AI take your job?"
+ ],
+ "evergreen_links": [
+  "https://www.technologyreview.com/2026/12/01/1148091/raising-the-stakes-for-enterprise-networks-with-ai-modernization/",
+  "https://blogs.nvidia.com/blog/perplexity-computer-accelerated-computing-productivity/",
+  "https://blogs.nvidia.com/blog/gtc-washington-dc-2026-rory-kelleher-healthcare/",
+  "https://openai.com/index/how-much-water-and-electricity-does-ai-use",
+  "https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/",
+  "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations"
  ]
 }
