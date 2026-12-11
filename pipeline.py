@@ -769,8 +769,11 @@ def render(script, audio, words):
     for img in visuals.frames(script, words, visuals.loudness(samples, rate, total), total):
         ff.stdin.write(img.tobytes())
     ff.stdin.close()
-    if ff.wait() != 0 or not final.exists() or final.stat().st_size < 50_000:
+    if ff.wait() != 0:
         raise RuntimeError("video render failed")
+    import render_architecture
+    report = render_architecture.validate_video(final, render_architecture.SHORTS, minimum_duration=total * 0.90)
+    print("render QA:", report)
     return final
 
 
