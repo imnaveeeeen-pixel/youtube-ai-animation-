@@ -1,8 +1,8 @@
 name: ai-long
 on:
   schedule:
-    - cron: "0 16 * * 1,3,5"   # 5-minute roundup (publishes 2 PM New York)
-    - cron: "30 17 * * 1,3,5"  # backup
+    - cron: "0 16 * * 1,5"   # 5-minute roundup (publishes 2 PM New York)
+    - cron: "30 17 * * 1,5"  # backup
   workflow_dispatch:
 permissions:
   contents: write

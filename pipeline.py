@@ -36,7 +36,7 @@ OUTLETS = {"openai.com": "OpenAI", "blog.google": "Google", "huggingface.co": "H
            "thehindubusinessline.com": "BusinessLine", "moneycontrol.com": "Moneycontrol"}
 TRACK = os.getenv("TRACK") or "ai"
 NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long video) in New York time
-    "ai": dict(voice="am_michael", hours=(9, 17, 14), days=(0, 2, 4), cat="28", query="AI news", label="AI NEWS",
+    "ai": dict(voice="am_michael", hours=(9, 17, 14), days=(0, 4), cat="28", query="AI news", label="AI NEWS",
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),
@@ -96,6 +96,23 @@ if TRACK == "markets":
 VOICE = os.getenv("VOICE") or NICHE["voice"]
 MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest"]
 FORMAT = os.getenv("FORMAT") or "short"
+MODE = os.getenv("MODE") or ""  # "breaking" = a Short about a story that just broke out; "evergreen" = a search-friendly explainer
+BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs (3 outlets, or 120 Hacker News points)
+QUESTION = ""
+EVERGREEN = [  # real questions people search for; each becomes one explainer built from recent reporting
+    {"q": "Will AI take your job?", "kw": ["jobs", "layoff", "workers", "employment", "automation", "hiring"]},
+    {"q": "What is an AI agent and how does it work?", "kw": ["agent", "agents", "autonomous", "assistant"]},
+    {"q": "ChatGPT vs Gemini vs Claude: which AI should you use?", "kw": ["chatgpt", "gemini", "claude", "openai", "anthropic", "model"]},
+    {"q": "Is AI a bubble?", "kw": ["bubble", "valuation", "investors", "funding", "spending", "revenue"]},
+    {"q": "How do AI chips and data centers work?", "kw": ["chip", "gpu", "nvidia", "data center", "datacenter", "power"]},
+    {"q": "Is AI safe? What the experts are worried about", "kw": ["safety", "risk", "regulat", "law", "ban", "alignment", "harm"]},
+    {"q": "How can students use AI to study without cheating?", "kw": ["student", "school", "education", "college", "teacher", "learning"]},
+    {"q": "Can you trust what AI tells you?", "kw": ["hallucinat", "accuracy", "wrong", "mistake", "misinformation", "deepfake"]},
+    {"q": "How is AI changing health care?", "kw": ["health", "medical", "doctor", "drug", "hospital", "patients"]},
+    {"q": "What are AI regulations and who writes the rules?", "kw": ["regulat", "law", "congress", "eu ", "policy", "government"]},
+    {"q": "How do AI image and video generators work?", "kw": ["video", "image", "sora", "midjourney", "generator", "deepfake"]},
+    {"q": "Which AI tools are actually worth using?", "kw": ["tool", "app", "launch", "feature", "free", "copilot"]},
+]
 if FORMAT not in ("short", "long") or (FORMAT == "long" and TRACK == "markets"):
     raise SystemExit("FORMAT must be short, or long on any channel except markets")
 ET = ZoneInfo("America/New_York")
@@ -220,7 +237,7 @@ def fetch_news(seen):
     if TRACK == "crime":
         return crime_items(seen)
     import feedparser, requests
-    items, cutoff = [], time.time() - (24 if TRACK == "markets" else 72 if FORMAT == "long" else 48) * 3600
+    items, cutoff = [], time.time() - (8 if MODE == "breaking" else 21 * 24 if MODE == "evergreen" else 24 if TRACK == "markets" else 72 if FORMAT == "long" else 48) * 3600
     for url in FEEDS:
         try:  # one broken feed must never stop the run
             r = requests.get(url, timeout=30, headers={"User-Agent": "ai-news-bot/1.0"})
@@ -236,7 +253,7 @@ def fetch_news(seen):
                     continue  # too thin to write a true story from
                 items.append({"title": title, "link": link, "summary": summary[:900], "outlet": outlet(link)})
                 count += 1
-                if count == (4 if FORMAT == "long" else 5):
+                if count == (10 if MODE == "evergreen" else 4 if FORMAT == "long" else 5):
                     break
         except Exception as e:
             print("feed skipped:", url, e)
@@ -411,6 +428,27 @@ RECENT_TITLES (do not repeat their pattern): {past}
 SOURCES:
 {sources}"""
 
+EVERGREEN_PROMPT = """You write a 9-minute evergreen YouTube explainer for a US audience that answers ONE question people
+type into search engines and AI assistants, read aloud by a friendly host.
+QUESTION: {question}
+Use ONLY the facts in SOURCES (recent reporting). Choose 6 DIFFERENT sources, each supporting one part of the answer.
+title: under 62 characters, starts with the main search phrase from the QUESTION, honest, no clickbait lies.
+intro: 40-60 words. The FIRST TWO SENTENCES state the direct answer plainly, so a search engine or AI assistant could quote it; then promise what the video covers.
+For each story (one section of the answer): mood (one of excited, shocked, worried, angry, thinking, happy, sad, neutral), headline (at most 8 words, the sub-question or claim the section answers),
+image (2-4 plain words for a visual, no brand or people names) and narration of 190-240 words (never fewer than 170): say 'according to <outlet name>' at least once, explain in plain words, one concrete detail, and finish with 'What this means for you:' and a practical takeaway (explained reasoning, no new facts or numbers).
+outro: 30-45 words: a one-sentence recap of the answer and a specific question for the comments.
+faq: exactly 3 items {{"q": ..., "a": ...}}: questions people really ask about the topic, each answer under 40 words, using only facts from your narration.
+Rules: say who claims it when it is a company claim; do not copy sentences; no invented numbers; never say how many sections there are; no fear-mongering.
+American English, upbeat friend talking to one person: "you", contractions, short sentences. Do not read out web addresses.
+Return JSON: {{"title": "", "intro": "", "stories": [{{"source_id": 0, "headline": "", "mood": "", "image": "", "narration": ""}}], "outro": "", "faq": [{{"q": "", "a": ""}}]}}
+TRENDS:
+{trends}
+OUR_BEST:
+{winners}
+RECENT_TITLES (do not repeat their pattern): {past}
+SOURCES:
+{sources}"""
+
 LONG_PROMPT = """You write a 9-minute YouTube news roundup about AI for a US audience, read aloud by a
 friendly host. Choose 6 DIFFERENT stories from SOURCES (prefer different outlets) that matter most to
 ordinary people's jobs, money, phones, school or safety, with the biggest story first. Sources tagged BREAKING OUT are being covered everywhere right now: lead with them. TRENDS shows what
@@ -451,6 +489,9 @@ def extra_rules():
     """Rules added to every prompt: plain explanations, the hook experiment, and the channel's language."""
     text = ("\nEXTRA RULES: Explain it simply, as if to a smart 12-year-old. No jargon: if a technical word is unavoidable, explain it in "
             "plain words right away. One idea per sentence. Use a small everyday comparison when it helps.")
+    if MODE == "breaking":
+        text += ("\nBREAKING: this story broke in the last few hours. The hook states what just happened in its first words and makes clear it is "
+                 "happening now. Stay careful: report only what the source says, and say who claims it.")
     if ARM:
         text += f"\nHOOK STYLE for this video: {HOOKS[ARM]}."
     lang = NICHE.get("language")
@@ -474,10 +515,11 @@ def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT: ' + x['buzz_note'] + ']' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
                         for i, x in enumerate(items))
-    base = (money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
+    base = (EVERGREEN_PROMPT if MODE == "evergreen"
+            else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
-                           past=past, sources=sources) + extra_rules()
+                           past=past, sources=sources, question=QUESTION) + extra_rules()
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
@@ -545,6 +587,15 @@ def check_long(script, items):
         raise ValueError("title, intro or outro length out of range")
     if not (1000 if TRACK == "ai" else 650) <= total <= 2000:
         raise ValueError(f"total length out of range ({total} words)")
+    if MODE == "evergreen":
+        faq = script.get("faq")
+        if not (isinstance(faq, list) and 2 <= len(faq) <= 4 and all(isinstance(f, dict) and isinstance(f.get("q"), str) and isinstance(f.get("a"), str)
+                                                                    and 3 <= len(f["a"].split()) <= 60 for f in faq)):
+            raise ValueError("faq missing or malformed")
+        if len(script["title"]) > 70:
+            raise ValueError("title too long for search")
+        if numbers(" ".join(f["a"] for f in faq)) - allowed:
+            raise ValueError("numbers in faq not found in sources")
     if NICHE.get("language") and not all(isinstance(s.get("english"), str) for s in script["stories"]):
         raise ValueError("missing english translation")
     if TRACK == "india" and ADVICE.search(json.dumps(script)):
@@ -725,6 +776,8 @@ def render(script, audio, words):
 
 # ---------- upload ----------
 def publish_time(now):
+    if MODE == "breaking":  # news is only worth something while it is fresh
+        return (now + timedelta(minutes=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
     local = now.astimezone(PUB_TZ)
     target = local.replace(hour=PUBLISH_HOUR_ET, minute=0, second=0, microsecond=0)
     if target <= local + timedelta(minutes=15):
@@ -761,6 +814,11 @@ def describe(script, source_name, marks):
         lines = [script["segs"][0]["text"], "", "In this video:"]
         for seg, at in zip(script["segs"], marks):
             lines.append(f"{stamp(at)} {'Intro' if seg['kind'] == 'intro' else 'Wrap-up' if seg['kind'] == 'outro' else seg['title']}")
+        if script.get("faq"):  # short question-and-answer pairs: easy for search and AI assistants to quote
+            lines += ["", "Quick answers:"]
+            for f in script["faq"]:
+                lines += [f"Q: {f['q']}", f"A: {f['a']}"]
+            lines += [f"Updated {datetime.now(timezone.utc).strftime('%B %Y')}."]
         outlets = sorted({s["outlet"] for s in script["segs"] if s["outlet"]})
         lines += ["", "Stories are summarized from reporting by " + ", ".join(outlets) + "." if outlets else "",
                   "Voice and visuals are made with AI and automation."
@@ -849,7 +907,17 @@ def main():
     history = load_history()
     now = datetime.now(PUB_TZ)
     today = now.date().isoformat()
-    if TRACK == "markets":
+    if MODE == "breaking":
+        n = sum(1 for d in history["dates"] if d.startswith(f"{today}:breaking"))
+        last = history.get("last_breaking")
+        if n >= 2:
+            return print("Enough breaking Shorts today.")
+        if last and (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < 4 * 3600:
+            return print("A breaking Short went out recently.")
+        done = f"{today}:breaking{n + 1}"
+    elif MODE == "evergreen":
+        done = f"{today}:evergreen"
+    elif TRACK == "markets":
         done = f"{today}:markets"  # one a day, as before
     elif FORMAT == "long":
         done = f"{today}:long"
@@ -859,8 +927,20 @@ def main():
         done = f"{today}:{SLOT}"
     if done in history["dates"] or (done == f"{today}:am" and today in history["dates"]):  # plain date = older format
         return print("Already uploaded for this slot.")
-    key = "long_links" if FORMAT == "long" else "links"
+    key = "evergreen_links" if MODE == "evergreen" else "long_links" if FORMAT == "long" else "links"
     items = fetch_news(set(history.get(key, [])))
+    if MODE == "breaking":
+        items = [x for x in items if x.get("buzz", 0) >= BREAKING_MIN][:3]
+        if not items:
+            return print("No breaking story right now.")
+    global QUESTION
+    if MODE == "evergreen":
+        covered = history.get("evergreen_used", [])
+        topic = next((t for t in EVERGREEN if t["q"] not in covered), EVERGREEN[len(covered) % len(EVERGREEN)])
+        QUESTION = topic["q"]
+        hits = [x for x in items if any(k in (x["title"] + " " + x["summary"]).lower() for k in topic["kw"])]
+        items = (hits + [x for x in items if x not in hits])[:12]
+        print("evergreen question:", QUESTION, "| relevant sources:", len(hits))
     if len(items) < (6 if FORMAT == "long" else 1):
         sys.exit("Not enough fresh news from the feeds.")  # fail loudly so GitHub emails you
     global ARM
@@ -894,7 +974,7 @@ def main():
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
         try:
             import scenes
-            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=[s["headline"] for s in script["stories"]])
+            thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=None if MODE == "evergreen" else [s["headline"] for s in script["stories"]])
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     else:
@@ -923,6 +1003,10 @@ def main():
     if FORMAT == "short" and TRACK == "ai":
         import meta
         meta.share(video, f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech", publish_time(datetime.now(timezone.utc)))
+    if MODE == "evergreen":
+        history["evergreen_used"] = (history.get("evergreen_used", []) + [QUESTION])[-60:]
+    if MODE == "breaking":
+        history["last_breaking"] = datetime.now(timezone.utc).isoformat()
     history["dates"] = (history["dates"] + [done])[-120:]
     history[key] = (history.get(key, []) + used)[-300:]
     history["videos"] = (history["videos"] + [{"id": video_id, "title": script["title"], "track": kind, "arm": ARM,
