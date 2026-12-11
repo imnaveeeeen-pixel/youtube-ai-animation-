@@ -650,7 +650,7 @@ def speak(text, path):
     import numpy as np
     import soundfile as sf
     import tts
-    edge_voice = tts.voice_for(VOICE)
+    edge_voice = None if os.getenv("NATURAL_VOICE", "on") == "off" else tts.voice_for(VOICE)  # set NATURAL_VOICE=off for the fully open-licence Kokoro voice
     state = {"engine": None}
 
     def kokoro(s):
