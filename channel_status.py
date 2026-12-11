@@ -29,7 +29,7 @@ for v in videos:
     custom = "?"
     try:  # our covers have a red badge at the top left; YouTube's own frames do not
         img = Image.open(io.BytesIO(requests.get(f"https://i.ytimg.com/vi/{v['id']}/maxresdefault.jpg", timeout=30).content)).convert("RGB")
-        px = img.resize((1280, 720)).getpixel((70, 70))
+        px = img.resize((1280, 720)).getpixel((50, 70))
         custom = "yes" if px[0] > 180 and px[1] < 90 and px[2] < 100 else "no"
     except Exception:
         pass
