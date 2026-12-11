@@ -40,3 +40,26 @@ if shorts:
     print(f"SHORTS: {len(shorts)} public, {sum(shorts)} total views, average {sum(shorts)/len(shorts):.0f}, best {max(shorts)}")
 if longs:
     print(f"LONG VIDEOS: {len(longs)} public, {sum(longs)} total views")
+
+# is any of our videos on YouTube's public "most popular" charts right now?
+mine = set(ids)
+for region in ("US", "IN"):
+    seen, found = 0, []
+    for cat in (None, "28"):
+        token = None
+        for _ in range(4):
+            params = {"part": "id", "chart": "mostPopular", "regionCode": region, "maxResults": 50, "key": key}
+            if cat:
+                params["videoCategoryId"] = cat
+            if token:
+                params["pageToken"] = token
+            r = requests.get("https://www.googleapis.com/youtube/v3/videos", params=params, timeout=30)
+            if r.status_code != 200:
+                break
+            data = r.json()
+            seen += len(data.get("items", []))
+            found += [it["id"] for it in data.get("items", []) if it["id"] in mine]
+            token = data.get("nextPageToken")
+            if not token:
+                break
+    print(f"MOST POPULAR chart {region}: looked at {seen} videos, ours on it: {sorted(set(found)) or 'none'}")
