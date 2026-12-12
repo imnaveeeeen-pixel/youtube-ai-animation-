@@ -9,7 +9,8 @@
   "2026-12-11:am",
   "2026-12-11:evergreen",
   "2026-12-11:brk-long1",
-  "2026-12-11:pm"
+  "2026-12-11:pm",
+  "2026-12-12:am"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -17,7 +18,8 @@
   "https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/",
   "https://techcrunch.com/2026/12/10/instinct-brings-its-ai-agent-to-google-messages-with-rcs-support/",
   "https://techcrunch.com/2026/12/10/google-engineer-resigns-over-reckless-pace-of-ai-development/",
-  "https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra"
+  "https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra",
+  "https://www.theverge.com/ai-artificial-intelligence/1054318/chamberlain-myq-tos-jan-6-dec-10-revisions-opt-in-ai-training-intellectual-property"
  ],
  "videos": [
   {
@@ -88,6 +90,12 @@
    "title": "OpenAI Just Taught AI to Watch Videos Directly",
    "track": "ai",
    "arm": "story"
+  },
+  {
+   "id": "NlXpgulQrzY",
+   "title": "Why Your Garage Door Almost Trained AI on You",
+   "track": "ai",
+   "arm": "question"
   }
  ],
  "long_links": [
