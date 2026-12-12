@@ -2,3 +2,8 @@ client_secret.json
 out/
 models/
 __pycache__/
+.env
+*.db
+state/database/
+token*.json
+*.pyc

@@ -1,0 +1,17 @@
+# Channel definitions. OAuth secrets are NOT stored here: credential_ref names the environment variables / GitHub secrets that hold them.
+channels:
+  - key: ai
+    name: UrDailyAi
+    niche: US AI news
+    language: en
+    timezone: America/New_York
+    credential_ref: YT_REFRESH_TOKEN_AI
+    voice: am_michael
+    theme: cartoon-explainer
+    formats: [short, long]
+    schedule:
+      - {format: short, days: [0,1,2,3,4,5,6], time: "09:00"}
+      - {format: short, days: [0,1,2,3,4,5,6], time: "17:00"}
+      - {format: long, days: [0,4], time: "12:00"}
+      - {format: long, days: [2], time: "12:00"}
+    status: active
