@@ -5,6 +5,7 @@ import bisect
 from PIL import Image, ImageDraw
 
 import scenes
+from render_architecture import build_scene_plan, inspect_frame
 
 YELLOW = (255, 214, 10)
 MOOD_CYCLE = ["neutral", "excited", "thinking", "shocked", "worried", "happy"]
@@ -12,21 +13,7 @@ MOOD_CYCLE = ["neutral", "excited", "thinking", "shocked", "worried", "happy"]
 
 def build(words, anchors, total, beat_len, W, H):
     """anchors: [(start_second, headline, mood)] for each part of the video. Returns beats, each with its own picture choice."""
-    beats, previous, index = [], "", 0
-    for n, (start, headline, mood) in enumerate(anchors):
-        end = anchors[n + 1][0] if n + 1 < len(anchors) else total
-        if end - start < 0.5:
-            continue
-        count = max(1, round((end - start) / beat_len))
-        for b in range(count):
-            b0 = start + (end - start) * b / count
-            b1 = start + (end - start) * (b + 1) / count
-            text = " ".join(w for t, w in words if b0 <= t < b1)
-            kind, data = scenes.pick(text or headline, index, previous, first=(b == 0 and bool(headline)), headline=headline)
-            beats.append(dict(start=b0, end=b1, kind=kind, data=data, mood=mood if b % 2 == 0 else MOOD_CYCLE[(index + b) % 6],
-                              part=n, first=(b == 0), night=(index % 5 == 3)))
-            previous, index = kind, index + 1
-    return beats
+    return build_scene_plan(words, anchors, total, beat_len, W, H)
 
 
 def locate(beats, t):
@@ -36,11 +23,15 @@ def locate(beats, t):
 
 def _picture(beat, W, H):
     try:
-        return _draw(beat, W, H)
-    except Exception as e:  # a bad picture must never kill a whole video: show the plain office instead
+        image, head = _draw(beat, W, H)
+        inspect_frame(image, (W, H))
+        return image, head
+    except Exception as e:  # one broken illustration falls back to a safe office scene
         print("scene", beat["kind"], "failed:", type(e).__name__, e)
         beat["kind"] = "office"
-        return _draw(beat, W, H)
+        image, head = _draw(beat, W, H)
+        inspect_frame(image, (W, H))
+        return image, head
 
 
 def _draw(beat, W, H):
