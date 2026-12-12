@@ -1,0 +1,132 @@
+{
+  "character_id": "main_character",
+  "name": "Max",
+  "locked": true,
+  "identity_hash": "5192a4dc4d6c3196cc07785b733ab7a944c886c1475afd9cc1c45c13d8eeaa47",
+  "identity": {
+    "face": {
+      "geometry": "round",
+      "head_radius": 0.34,
+      "skin_tone": [
+        0.93,
+        0.74,
+        0.58
+      ]
+    },
+    "eyes": {
+      "shape": "round",
+      "color": [
+        0.05,
+        0.05,
+        0.08
+      ],
+      "spacing": 0.15
+    },
+    "eyebrows": {
+      "shape": "thick",
+      "color": [
+        0.2,
+        0.12,
+        0.06
+      ]
+    },
+    "nose": {
+      "shape": "small_round"
+    },
+    "mouth": {
+      "shape": "wide",
+      "color": [
+        0.45,
+        0.1,
+        0.12
+      ]
+    },
+    "hair": {
+      "style": "short_swept",
+      "color": [
+        0.2,
+        0.12,
+        0.06
+      ]
+    },
+    "body": {
+      "height": 1.75,
+      "torso_width": 0.55,
+      "limb_thickness": 0.11
+    },
+    "clothing": {
+      "top": "hoodie",
+      "top_color": [
+        0.1,
+        0.35,
+        0.85
+      ],
+      "bottom": "jeans",
+      "bottom_color": [
+        0.12,
+        0.14,
+        0.22
+      ],
+      "shoes_color": [
+        0.9,
+        0.9,
+        0.92
+      ]
+    },
+    "accessories": [
+      "round_glasses"
+    ],
+    "glasses_color": [
+      0.05,
+      0.05,
+      0.06
+    ]
+  },
+  "rig": {
+    "type": "joint_hierarchy",
+    "joints": [
+      "root",
+      "hips",
+      "spine",
+      "neck",
+      "head",
+      "shoulder_l",
+      "elbow_l",
+      "shoulder_r",
+      "elbow_r",
+      "hip_l",
+      "knee_l",
+      "hip_r",
+      "knee_r"
+    ]
+  },
+  "animation_controls": [
+    "head_rotation",
+    "eye_look",
+    "eyebrows",
+    "mouth_viseme",
+    "expression",
+    "arm_pose",
+    "walk_phase",
+    "body_rotation"
+  ],
+  "default_poses": [
+    "stand",
+    "explain",
+    "point",
+    "think",
+    "surprised",
+    "sit"
+  ],
+  "allowed_per_scene": [
+    "expression",
+    "pose",
+    "action",
+    "look",
+    "mouth",
+    "position",
+    "rotation",
+    "camera",
+    "lighting"
+  ]
+}

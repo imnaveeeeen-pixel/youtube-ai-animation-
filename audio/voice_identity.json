@@ -1,0 +1,14 @@
+{
+  "voice_id": "en-US-AndrewMultilingualNeural",
+  "language": "en-US",
+  "gender_presentation": "male",
+  "accent": "General American",
+  "speaking_style": "natural conversational explainer",
+  "pace": "moderate",
+  "consistency": "locked",
+  "provider": "edge_tts",
+  "settings": {"rate": "+0%", "pitch": "+0Hz"},
+  "status": "approved_interim",
+  "allow_fallback": false,
+  "notes": "Interim voice: the one the live channel already uses (free Microsoft service, unofficial). To move to ElevenLabs set provider=elevenlabs, voice_id to the voice you approve, status=approved, and ELEVENLABS_API_KEY in the environment. Check commercial-use terms first."
+}
