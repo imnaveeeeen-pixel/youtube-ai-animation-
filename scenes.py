@@ -307,9 +307,11 @@ def browser(pen, headline, accent=(60, 150, 220)):
         y += size * 1.25
     top = y + 6
     pen.rect(40, top, DW - 40, DH - 50, (92, 138, 168), w=3)
-    cx, cy = DW / 2 - 90, (top + DH - 50) / 2
-    pen.poly([(cx - 70, cy + 70), (cx, cy - 70), (cx + 40, cy + 20), (cx + 70, cy - 40), (cx + 100, cy + 70)], (250, 250, 252), w=4)
-    pen.line([(cx + 60, cy + 60), (cx + 120, cy), (cx + 150, cy + 24), (cx + 220, cy - 60)], (60, 190, 110), 12)
+    bx, by = DW / 2, DH - 50
+    pen.ellipse(bx, (top + by) / 2, min(DW * 0.33, (by - top) * 0.45), min(DW * 0.33, (by - top) * 0.45), (250, 226, 110), w=0)
+    sc = max(0.5, (by - top) / 360)
+    person(pen, bx, by - 6, "host", pose="cheeks", face="shock", scale=sc)
+    pen.text(bx + 150 * sc, top + 60 * sc, "!", 120 * sc, (214, 40, 52))
 
 
 def chat_ui(pen, question, answer):

@@ -76,7 +76,7 @@ def render(beats, t, words, w, talk, W, H, label_note=""):
         f = scenes.hand_font(max(26, int(min(W, H * 1.4) * 0.06)))
         text = " ".join(group)
         x = W / 2 - f.getlength(text) / 2
-        y = H * (0.88 if H < W else 0.84)
+        y = H * (0.88 if H < W else 0.72)  # phones cover the bottom of a Short with buttons and the title
         for n, word in enumerate(group):
             d.text((x, y), word, font=f, fill=YELLOW if n == w % 3 else "white", stroke_width=max(3, W // 220), stroke_fill="black")
             x += f.getlength(word + " ")

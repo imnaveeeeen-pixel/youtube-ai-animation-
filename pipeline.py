@@ -271,6 +271,9 @@ def keywords(text):
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in STOP}
 
 
+CONFLICT = re.compile(r"\b(quits?|resign\w*|fired|sues?|sued|lawsuit|leak\w*|warns?|banned?|blocks?|blocked|secret\w*|whistleblow\w*|admits?|exposed|crackdown|scandal|backlash|refus\w*|walks? out)\b", re.I)
+
+
 def rank_breakout(items):
     """Float the stories that are breaking out to the top: many outlets covering the same news, plus Hacker News points."""
     import requests
@@ -288,7 +291,9 @@ def rank_breakout(items):
         points = max([p for t, p, u in hits if (u and u.split("?")[0] == x["link"].split("?")[0]) or len(keywords(t) & keys[i]) >= 3] or [0])
         x["buzz"] = len(outlets) * 40 + points
         x["buzz_note"] = f"{len(outlets) + 1} outlets, {points} Hacker News points"
-    items.sort(key=lambda x: -x["buzz"])
+        # our best Short so far was a person in conflict with a big company ("engineer quits over weapons"): nudge that kind of story up
+        x["rank"] = x["buzz"] + (30 if CONFLICT.search(x["title"]) else 0)
+    items.sort(key=lambda x: -x["rank"])
     for x in items[:5]:
         print(f"breakout {x['buzz']:>4}  {x['title'][:80]}  ({x['buzz_note']})")
     return items
@@ -513,6 +518,10 @@ def extra_rules():
     if MODE == "breaking":
         text += ("\nBREAKING: this story broke in the last few hours. The hook states what just happened in its first words and makes clear it is "
                  "happening now. Also add JSON keys thumb_main (the ONE thing this is about, 1-3 words) and thumb_sub (2-4 words on why it matters), for the cover picture. Explain it simply, as if to a friend who knows nothing about AI. Stay careful: report only what the source says, and say who claims it.")
+    if TRACK == "ai" and FORMAT == "short":
+        text += ("\nWINNING PATTERN (our best Short so far got 3x the views of the rest): a real person or company in conflict, told as a story. "
+                 "Hook = the surprising claim most people believe, then the twist (for example 'You think big tech keeps your safety first? One engineer just walked out'). "
+                 "Name who did what in the first sentence, give one clear reason it matters to the viewer, and end with a question that makes people argue in the comments.")
     if ARM:
         text += f"\nHOOK STYLE for this video: {HOOKS[ARM]}."
     lang = NICHE.get("language")
