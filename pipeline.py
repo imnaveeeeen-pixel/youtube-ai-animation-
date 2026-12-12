@@ -981,6 +981,12 @@ def main():
         done = f"{today}:{SLOT}"
     if done in history["dates"] or (done == f"{today}:am" and today in history["dates"]):  # plain date = older format
         return print("Already uploaded for this slot.")
+    if TRACK == "ai" and not MODE and FORMAT != "long":
+        last_b = history.get("last_brk_short")  # a breakout Short just went out: it takes this slot's place
+        if last_b and (datetime.now(timezone.utc) - datetime.fromisoformat(last_b)).total_seconds() < 4 * 3600:
+            history["dates"].append(done)
+            save_history(history)
+            return print("A breakout Short just went out, so this regular slot is skipped.")
     key = "evergreen_links" if MODE == "evergreen" else "breaking_long_links" if BLONG else "long_links" if FORMAT == "long" else "links"
     items = fetch_news(set(history.get(key, [])))
     if MODE == "breaking":
