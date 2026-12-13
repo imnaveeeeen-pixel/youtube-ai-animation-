@@ -806,6 +806,11 @@ def render(script, audio, words):
 
 # ---------- upload ----------
 def publish_time(now):
+    forced = os.getenv("PUBLISH_AT")  # manual catch-up runs can name an exact time (UTC, ISO format)
+    if forced:
+        t = datetime.fromisoformat(forced.replace("Z", "+00:00"))
+        if t > now + timedelta(minutes=15):
+            return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if MODE == "breaking":  # news is only worth something while it is fresh
         return (now + timedelta(minutes=45 if FORMAT == "long" else 12)).strftime("%Y-%m-%dT%H:%M:%SZ")
     local = now.astimezone(PUB_TZ)

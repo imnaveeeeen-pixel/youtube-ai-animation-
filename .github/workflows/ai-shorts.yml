@@ -10,6 +10,13 @@ on:
     - cron: "47 21 * * *"   # extra backup, the run skips if already done
     - cron: "17 22 * * *"   # extra backup, the run skips if already done
   workflow_dispatch:
+    inputs:
+      slot:
+        description: am or pm (blank = by time of day)
+        required: false
+      publish_at:
+        description: exact publish time in UTC, for example 2026-12-13T17:00:00Z (blank = normal slot)
+        required: false
 permissions:
   contents: write
 concurrency: ai-channel
@@ -47,10 +54,17 @@ jobs:
             echo "Setup not finished, skipping."
             exit 0
           fi
-          python pipeline.py
+          # Make the evening Short in the same run as the morning one: it is uploaded private and scheduled for 5 PM New York,
+          # so it no longer depends on GitHub starting a second scheduled run later in the day.
+          r1=0; r2=0
+          python pipeline.py || r1=$?
+          if [ -z "$SLOT" ]; then SLOT=pm python pipeline.py || r2=$?; fi
+          exit $(( r1 || r2 ))
         env:
           TRACK: ai
           FORMAT: short
+          SLOT: ${{ inputs.slot }}
+          PUBLISH_AT: ${{ inputs.publish_at }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
