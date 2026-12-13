@@ -394,6 +394,21 @@ def music_bed(n, rate):
 
 
 def frames(script, words, levels, total):
+    """Every Short is drawn from a plan written for its own script (direct.py). The old fixed scenes are only a last resort and are logged."""
+    try:
+        import direct
+        gen, _ = direct.frames(words, levels, total, W, H, FPS, title=script.get("title", ""),
+                               context=" ".join(script.get(k, "") for k in ("hook", "body", "closer")), long=False)
+    except Exception as e:
+        gen = None
+        print("!!! CUSTOM SCENE DIRECTOR FAILED, using the old scenes:", type(e).__name__, str(e)[:300])
+    if gen is not None:
+        yield from gen
+        return
+    yield from old_frames(script, words, levels, total)
+
+
+def old_frames(script, words, levels, total):
     starts = scene_starts(script, words)
     w = scene = 0
     last = None

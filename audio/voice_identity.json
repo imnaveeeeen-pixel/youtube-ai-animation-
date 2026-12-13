@@ -1,0 +1,17 @@
+{
+  "voice_id": "en-US-AndrewNeural",
+  "language": "en-US",
+  "gender_presentation": "male",
+  "accent": "General American",
+  "speaking_style": "natural conversational explainer",
+  "pace": "moderate",
+  "consistency": "locked",
+  "provider": "edge_tts",
+  "settings": {
+    "rate": "-3%",
+    "pitch": "+0Hz"
+  },
+  "status": "approved",
+  "allow_fallback": false,
+  "notes": "Approved by the channel owner on 2026-12-13: Microsoft en-US-AndrewNeural (median pitch about 124 Hz, matches the reference narrator). Free unofficial edge-tts service: needs internet, works from GitHub runners with edge-tts 7.4.2, not from the dev sandbox. To upgrade to a paid voice set provider and voice_id and keep status approved."
+}

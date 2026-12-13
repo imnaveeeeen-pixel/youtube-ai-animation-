@@ -1,0 +1,228 @@
+"""The scene director: every Short and every long video gets its OWN drawn scenes, written for that exact script.
+
+Flow:  words (with timing)  ->  chunks of narration (one picture each)  ->  an AI director (Gemini) writes a drawing plan per chunk
+       ->  every plan is validated  ->  directed2d draws it frame by frame.
+No fixed template is used. If the AI director is unreachable, a rule-based director still reads each chunk and draws pictures from ITS words
+(numbers, names, topic icons) - this is logged loudly and counted, never silent.
+"""
+import json
+import os
+import re
+
+from PIL import Image, ImageDraw
+
+import directed2d as D
+
+BATCH = 12
+TREND_NOTE = ""  # set by the pipeline from the YouTube trending research
+LAST_REPORT = {}
+SHORT_RE = re.compile(r"[.!?]['\")]*$")
+
+TOOLBOX = """TOOLBOX (the only things the renderer can draw; everything else is invalid):
+backdrop.kind: room | outdoor | city | tech | stage | plain | black      (optional backdrop.wall / floor / top / bottom as [r,g,b])
+camera.move: push | pull | pan_left | pan_right | still
+Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or rests; "at" 0..1 = when in the scene it appears; at most 9 elements):
+ person   {who:"host"|"boss"|"dev"|"lead"|"exec"|"doc", x, y, scale, pose:"stand|explain|point|cheer|cheeks|chin|hips|type|give|shrug", face:"flat|smile|laugh|frown|worry|angry|shock", look:"left|right", speaker:true}
+ robot    {x, y, scale, color:[r,g,b], pose:"stand|give|point"}
+ screen   {kind:"browser|chat|chart|number|code|text", x, y, w, h, text, text2, up:true|false}   (number: text = big figure up to 6 characters, text2 = what it counts; text: text = a short phrase)
+ sign     {x, y, w, size, text}       a signpost with words (company names, short claims)
+ text_card{x, y, w, size, text, color}  big bold words on a dark card for the punchline
+ icon     {name, x, y, r, color, text}  names: warning lock shield gear globe document door clock phone building chip brain question check cross magnifier megaphone bolt cloud lightbulb flag bell hourglass pause calendar comment heart dollar fire eye money_bag scale rocket star arrow_up arrow_down
+ label    {x, y, text, size, color, w}
+ arrow    {x, y, tx, ty, color}   |  link {x, y, tx, ty}
+ crowd    {x, y, count, face, scale}  |  desk {x, y, w}  |  rack {x, y, scale}  |  coins {x, y, scale}  |  skyline {x, y, scale}
+ quote    {x, y, w, size, text, tx, ty}  a speech bubble pointing at (tx, ty)
+ bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}"""
+
+RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narration chunk, design the picture a great animator would draw for exactly those words.
+- One permanent main character: the HOST (who:"host"), the narrator. In almost every scene he appears with "speaker":true (exactly one speaker per scene, standing at y 0.99, scale 0.9-0.95, x around 0.27, 0.5 or 0.74 so he does not cover the main picture).
+- Other people (boss, dev, lead, exec, doc) or a robot appear ONLY when the story has such a character (a CEO, an engineer, an AI system, a crowd of users). Never add extras as decoration.
+- Show the story, not a generic backdrop: the people, company names (as signs), numbers (as number screens), actions (arrows, icons) that these words describe. Reveal things one by one with increasing "at" values in time with the words.
+- Vary backdrop, host pose/face, camera move and composition from scene to scene; never repeat the previous scene's layout. The host's face should match the emotion of the words (shock, worry, smile...).
+- Keep text on screen SHORT (1-4 words, ALL CAPS) and spelled exactly right; do not invent facts or numbers that are not in the narration.
+- Keep the picture readable: leave room, do not stack things on top of each other. 3 to 7 elements per scene is ideal."""
+
+
+def _gemini(prompt, models):
+    import requests
+    last = None
+    for model in models:
+        try:
+            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                              headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+                              json={"contents": [{"parts": [{"text": prompt}]}],
+                                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}}, timeout=150)
+            r.raise_for_status()
+            return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+        except Exception as e:
+            last = e
+            print("director model", model, "failed:", type(e).__name__, str(e)[:80])
+    raise RuntimeError(f"all director models failed: {last}")
+
+
+# ---------------- narration -> chunks ----------------
+def chunks(words, total, long):
+    """Split the timed words into picture-sized pieces: a sentence or a clause, ~2.5-4 s in a Short, longer in a long video."""
+    lo, hi = (8, 18) if long else (3, 9)
+    out, cur = [], []
+    for i, (_, w) in enumerate(words):
+        cur.append(i)
+        end = bool(SHORT_RE.search(w))
+        comma = w.endswith((",", ";", ":")) and len(cur) >= hi * 0.7
+        if (end and len(cur) >= lo) or len(cur) >= hi or comma:
+            out.append(cur)
+            cur = []
+    if cur:
+        if out and len(cur) < 3:
+            out[-1] += cur
+        else:
+            out.append(cur)
+    res = []
+    for n, idx in enumerate(out):
+        a, b = idx[0], idx[-1]
+        start = words[a][0] if n else 0.0
+        stop = words[out[n + 1][0]][0] if n + 1 < len(out) else total
+        res.append({"i": n, "a": a, "b": b, "start": start, "end": stop, "text": " ".join(w for _, w in words[a:b + 1])})
+    return res
+
+
+# ---------------- the rule-based director (loud fallback) ----------------
+ICON_WORDS = [("lock|secur|hack|breach|privacy|password", "lock"), ("shield|safe|protect", "shield"), ("law|court|sue|lawsuit|regulat|ban|judge", "scale"),
+              ("billion|million|dollar|price|cost|money|fund|valu|invest|revenue", "dollar"), ("warn|danger|risk|threat|attack|fear", "warning"),
+              ("chip|gpu|nvidia|hardware|data ?center", "chip"), ("brain|think|reason|smart|intelligen", "brain"), ("launch|release|unveil|rocket|new", "rocket"),
+              ("quit|resign|leave|fired|exit", "door"), ("phone|app|whatsapp|message|text", "phone"), ("why|how|\\?|question|wonder", "question"),
+              ("time|week|month|delay|wait|pause|soon", "hourglass"), ("watch|video|see|eye|surveil|camera", "eye"), ("fast|speed|power|energy|boost", "bolt"),
+              ("war|weapon|military|defen|fire|battle", "fire"), ("global|world|countr|international", "globe"), ("announc|say|said|claim|tell", "megaphone"),
+              ("document|report|paper|study|research", "document"), ("code|software|develop|engineer|program", "gear")]
+POSES = ["explain", "point", "chin", "hips", "cheeks", "shrug", "give", "stand"]
+FACES = {"shock": r"shock|stun|surpris|never|crazy|wow|suddenly", "worry": r"warn|risk|danger|fear|concern|lose|threat|problem|trap", "smile": r"great|good|win|new|better|launch|help|love",
+         "angry": r"quit|fight|attack|fired|sue|against|weapon|ban"}
+
+
+def _numbers(text):
+    m = re.search(r"\$?\d[\d,.]*\s?(?:%|percent|billion|million|trillion|k|x)?", text)
+    return m.group(0).strip() if m else ""
+
+
+def _names(text):
+    caps = [w.strip(".,!?'\"") for w in text.split()[1:] if w[:1].isupper() and len(w) > 2 and w.lower() not in ("this", "that", "they", "then", "when", "what", "your", "with")]
+    return caps[:2]
+
+
+def rule_scene(c, n, portrait):
+    t = c["text"]
+    low = t.lower()
+    backs = ["room", "tech", "city", "outdoor", "stage", "plain"]
+    host_x = (0.27, 0.74, 0.5)[n % 3]
+    face = next((f for f, pat in FACES.items() if re.search(pat, low)), "flat")
+    els = [{"type": "person", "who": "host", "x": host_x, "y": 0.99, "scale": 0.93, "pose": POSES[n % len(POSES)], "face": face, "speaker": True}]
+    side = 0.74 if host_x < 0.4 else 0.27
+    icons = [ic for pat, ic in ICON_WORDS if re.search(pat, low)]
+    num = _numbers(t)
+    names = _names(t)
+    if num and len(re.sub(r"\D", "", num)) and len(num) <= 9:
+        els.append({"type": "screen", "kind": "number", "x": side, "y": 0.5, "w": 230, "h": 150, "text": num.upper(), "text2": (names[0] if names else "").upper()[:20], "at": 0.2})
+    elif names:
+        els.append({"type": "sign", "x": side, "y": 0.5, "w": 200, "size": max(20, min(34, int(300 / max(len(names[0]), 1)))), "text": names[0].upper(), "at": 0.1})
+    if icons:
+        els.append({"type": "icon", "name": icons[0], "x": side, "y": 0.22, "r": 62, "at": 0.35})
+    if len(icons) > 1:
+        els.append({"type": "icon", "name": icons[1], "x": 0.5 if host_x != 0.5 else 0.2, "y": 0.14, "r": 40, "at": 0.55})
+    if re.search(r"\b(ai|robot|model|chatbot|gpt|agent)\b", low) and not num:
+        els.append({"type": "robot", "x": side, "y": 0.52, "scale": 0.6, "at": 0.25})
+    if len(els) == 1:
+        els.append({"type": "icon", "name": "lightbulb", "x": side, "y": 0.3, "r": 70, "at": 0.2})
+    return {"scene_id": f"scene_{n:03d}", "backdrop": {"kind": backs[n % len(backs)]}, "camera": {"move": ["push", "pull", "pan_left", "pan_right", "push"][n % 5]}, "elements": els}
+
+
+# ---------------- the AI director ----------------
+def _prompt(batch, context, portrait, title, trend_note, prev):
+    fmt = ("VERTICAL 9:16 phone video. Design space is about 540 wide x 960 tall units. Screens are about 200-260 wide; keep x between 0.15 and 0.85; things must not overlap the host."
+           if portrait else "WIDE 16:9 video. Design space is 1280 wide x 720 tall units. There is lots of horizontal room: screens 300-420 wide, signs 220-300 wide, text sizes 40-70; use the whole width.")
+    lines = "\n".join(f'{c["i"]}: "{c["text"]}"  ({c["end"] - c["start"]:.1f}s)' for c in batch)
+    return (f"{RULES}\n\n{TOOLBOX}\n\nFORMAT: {fmt}\n\nVIDEO TITLE: {title}\nWHAT IS TRENDING IN THIS NICHE RIGHT NOW (match this energy, never copy):\n{trend_note or '-'}\n"
+            f"STORY CONTEXT: {context[:700]}\nPREVIOUS SCENES (do not repeat their look): {prev or 'none'}\n\n"
+            f"NARRATION CHUNKS (draw each one; keep the numbers/names exactly as written):\n{lines}\n\n"
+            'Return JSON only: {"scenes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}, ...]} with one scene for every chunk above.')
+
+
+def plan_scenes(words, total, long, title="", context="", trend_note="", models=None, portrait=None):
+    """Returns (list of validated plan scenes aligned to chunks, report dict)."""
+    portrait = (not long) if portrait is None else portrait
+    cs = chunks(words, total, long)
+    models = models or ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+    plans, report = {}, {"scenes": len(cs), "ai": 0, "rule_based": 0, "errors": []}
+    prev = ""
+    use_ai = bool(os.getenv("GEMINI_API_KEY")) and os.getenv("DIRECTOR", "ai") != "rules"
+    for s in range(0, len(cs), BATCH):
+        batch = cs[s:s + BATCH]
+        got = {}
+        for attempt in range(4 if use_ai else 0):
+            try:
+                data = _gemini(_prompt(batch, context, portrait, title, trend_note, prev), models)
+                for sc in data.get("scenes", []):
+                    i = int(sc.get("i", -1))
+                    if i in {c["i"] for c in batch} and i not in got:
+                        sc.setdefault("backdrop", {"kind": "room"})
+                        sc["scene_id"] = f"scene_{i:03d}"
+                        try:
+                            D.validate_scene(sc)
+                            got[i] = sc
+                        except Exception as e:
+                            report["errors"].append(f"{i}: {e}")
+                if len(got) == len(batch):
+                    break
+            except Exception as e:
+                report["errors"].append(f"batch {s}: {type(e).__name__}: {str(e)[:100]}")
+                import time
+                time.sleep(15 * (attempt + 1))
+        for c in batch:
+            if c["i"] in got:
+                plans[c["i"]] = got[c["i"]]
+                report["ai"] += 1
+            else:
+                plans[c["i"]] = D.validate_scene(rule_scene(c, c["i"], portrait))
+                report["rule_based"] += 1
+        prev = "; ".join(f'{plans[c["i"]]["backdrop"].get("kind")}/' + ",".join(sorted({e["type"] for e in plans[c["i"]]["elements"]})) for c in batch[-3:])
+    out = []
+    for c in cs:
+        sc = plans[c["i"]]
+        sc["narration"] = c["text"]
+        out.append(sc)
+    print(f"DIRECTOR: {report['ai']} of {report['scenes']} scenes drawn by the AI director, {report['rule_based']} by the rule-based director"
+          + (f" | problems: {report['errors'][:3]}" if report["errors"] else ""))
+    return out, cs, report
+
+
+# ---------------- drawing ----------------
+def frames(words, levels, total, W, H, fps, title="", context="", trend_note="", long=False, models=None):
+    """Plan every scene, then return a generator of PIL frames. Planning happens now so a failure can be handled by the caller."""
+    plans, cs, report = plan_scenes(words, total, long, title, context, trend_note or TREND_NOTE, models, portrait=H > W)
+    LAST_REPORT.update(report)
+    rends = [D.SceneRenderer(sc, W, H) for sc in plans]
+    for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
+        r.stage(0.0)
+    return _gen(rends, cs, words, levels, total, W, H, fps), report
+
+
+def _gen(rends, cs, words, levels, total, W, H, fps):
+    from scenes import hand_font  # noqa: F401  (font availability check happens in the renderer)
+    si, last = 0, None
+    fade = 0.14
+    for n in range(int(total * fps)):
+        t = n / fps
+        while si + 1 < len(cs) and t >= cs[si + 1]["start"]:
+            si += 1
+        c = cs[si]
+        ws = [w for _, w in words[c["a"]:c["b"] + 1]]
+        widx = max(0, sum(1 for st, _ in words[c["a"]:c["b"] + 1] if st <= t) - 1)
+        talk = float(levels[min(n, len(levels) - 1)]) if len(levels) else 0.0
+        img = rends[si].frame(t - c["start"], max(c["end"] - c["start"], 0.5), talk, "", ws, widx, bubble=False).convert("RGB")
+        since = t - c["start"]
+        if si and since < fade and last is not None:
+            img = Image.blend(last, img, since / fade)
+        else:
+            last = img
+        img = img.copy()
+        ImageDraw.Draw(img).rectangle((0, 0, int(W * t / total), 12 if H > W else 8), fill=(255, 214, 10))
+        yield img

@@ -1,0 +1,29 @@
+name: Test custom scenes (no upload)
+on:
+  workflow_dispatch:
+    inputs:
+      kind: {description: "short or long", default: "short"}
+      director: {description: "ai or rules", default: "ai"}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: |
+          for i in 1 2 3; do sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-comic-neue && break; sleep 15; done
+      - run: pip install -r requirements.txt
+      - name: Render
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DIRECTOR: ${{ inputs.director }}
+          TRACK: ai
+        run: python scripts/test_direct.py ${{ inputs.kind }} out/test_${{ inputs.kind }} 2>&1 | tee render.log
+      - name: Publish result to branch test-renders
+        run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          mkdir -p /tmp/res; cp out/test_${{ inputs.kind }}/final.mp4 /tmp/res/${{ inputs.kind }}.mp4; cp render.log /tmp/res/${{ inputs.kind }}.log
+          git checkout --orphan test-renders; git rm -rf . -q; cp /tmp/res/* .; git add -A; git commit -qm "test render ${{ inputs.kind }}"; git push -f origin test-renders

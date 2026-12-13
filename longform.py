@@ -12,6 +12,7 @@ import visuals
 from visuals import THEMES, YELLOW, cube, ease_out, fit, font, stick_man
 
 W, H, FPS = 1280, 720, 24
+TITLE = ""  # set by the pipeline
 TRANSITION = 0.5
 LABEL = "AI NEWS"  # set per channel by the pipeline
 POSE = [0, 1, 2, 3]  # stick-man poses cycle: wave, explain, think, point
@@ -227,6 +228,20 @@ def loudness(samples, rate, total):
 
 
 def frames(segs, words, levels, total):
+    """Every long video is drawn from a plan written for its own script (direct.py). The old fixed scenes are only a last resort and are logged."""
+    try:
+        import direct
+        gen, _ = direct.frames(words, levels, total, W, H, FPS, title=TITLE, context=" | ".join(s.get("title", "") for s in segs if s.get("title")), long=True)
+    except Exception as e:
+        gen = None
+        print("!!! CUSTOM SCENE DIRECTOR FAILED, using the old scenes:", type(e).__name__, str(e)[:300])
+    if gen is not None:
+        yield from gen
+        return
+    yield from old_frames(segs, words, levels, total)
+
+
+def old_frames(segs, words, levels, total):
     marks = starts(segs, words)
     w = k = 0
     last, talk = None, 0.0

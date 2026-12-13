@@ -731,24 +731,9 @@ def speak(text, path):
     import numpy as np
     import soundfile as sf
     import tts
-    edge_voice = None if os.getenv("NATURAL_VOICE", "on") == "off" else tts.voice_for(VOICE)  # set NATURAL_VOICE=off for the fully open-licence Kokoro voice
-    state = {"engine": None}
-
-    def kokoro(s):
-        if state["engine"] is None:
-            from kokoro_onnx import Kokoro
-            models = Path(os.getenv("KOKORO_DIR") or "models")
-            state["engine"] = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
-        return state["engine"].create(s, voice=VOICE, speed=1.08, lang="en-gb" if VOICE.startswith("b") else "en-us")
-
+    # The narrator is locked (audio/voice_identity.json): no other voice is ever used, a failure stops the run.
     def say(s):
-        if edge_voice and not state.get("edge_dead"):
-            try:
-                return tts.synth(s, edge_voice)
-            except Exception as e:
-                state["edge_dead"] = True
-                print("natural voice failed, using Kokoro:", type(e).__name__, str(e)[:100])
-        return kokoro(s)
+        return tts.synth(s)
     audio, words, start, rate = [], [], 0.0, 24000
     for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
         samples, rate = say(sentence)
@@ -1022,6 +1007,8 @@ def main():
         sys.exit("Not enough fresh news from the feeds.")  # fail loudly so GitHub emails you
     global ARM
     trends, winners = research(history)
+    import direct
+    direct.TREND_NOTE = "\n".join(trends[:8])
     ARM = choose_arm(history)
     print("hook style:", ARM)
     kind = "long" if FORMAT == "long" else TRACK
@@ -1042,6 +1029,7 @@ def main():
     if FORMAT == "long":
         import longform
         longform.LABEL = NICHE.get("label", "NEWS")
+        longform.TITLE = script["title"]
         script["segs"] = longform.segments(script, items)
         script["credits"] = []  # the cartoon scenes are drawn by the code, so no stock photos are needed
         words = speak(" ".join(s["text"] for s in script["segs"]), audio)
