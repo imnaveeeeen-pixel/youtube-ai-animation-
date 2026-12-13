@@ -35,8 +35,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
     ap.add_argument("--out", default=str(ROOT / "out" / "directed2d_sample"))
-    ap.add_argument("--voice", default="am_michael")
-    ap.add_argument("--provider", default="kokoro", help="kokoro (offline) or edge_tts (Microsoft, needs internet)")
+    ap.add_argument("--voice", default=None, help="default: the locked voice in audio/voice_identity.json")
+    ap.add_argument("--provider", default=None, help="kokoro (offline) or edge_tts (Microsoft, needs internet)")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     fmt = plan.get("format", "short")
@@ -45,7 +45,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for sc in plan["scenes"]:
         D.validate_scene(sc)
-    voice = vi.load() | {"provider": a.provider, "voice_id": a.voice, "settings": {"speed": 0.97, "rate": "-3%"}, "status": "approved_interim"}
+    voice = vi.load()  # the locked narrator; flags override it only for tests
+    if a.provider or a.voice:
+        voice = voice | {"provider": a.provider or voice["provider"], "voice_id": a.voice or voice["voice_id"], "settings": {"speed": 0.97, "rate": "-3%"}, "status": "approved_interim"}
+    a.provider = voice["provider"]
     prov = get_provider(voice)
     chunks, starts, words_by_scene, t = [], [], [], 0.0
     for sc in plan["scenes"]:  # the same voice for every scene; one call per scene gives exact scene timing

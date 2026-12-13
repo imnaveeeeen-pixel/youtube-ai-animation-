@@ -1,5 +1,5 @@
 {
-  "voice_id": "en-US-AndrewMultilingualNeural",
+  "voice_id": "en-US-AndrewNeural",
   "language": "en-US",
   "gender_presentation": "male",
   "accent": "General American",
@@ -7,8 +7,11 @@
   "pace": "moderate",
   "consistency": "locked",
   "provider": "edge_tts",
-  "settings": {"rate": "+0%", "pitch": "+0Hz"},
-  "status": "approved_interim",
+  "settings": {
+    "rate": "-3%",
+    "pitch": "+0Hz"
+  },
+  "status": "approved",
   "allow_fallback": false,
-  "notes": "Interim voice: the one the live channel already uses (free Microsoft service, unofficial). To move to ElevenLabs set provider=elevenlabs, voice_id to the voice you approve, status=approved, and ELEVENLABS_API_KEY in the environment. Check commercial-use terms first."
+  "notes": "Approved by the channel owner on 2026-12-13: Microsoft en-US-AndrewNeural (median pitch about 124 Hz, matches the reference narrator). Free unofficial edge-tts service: needs internet, works from GitHub runners with edge-tts 7.4.2, not from the dev sandbox. To upgrade to a paid voice set provider and voice_id and keep status approved."
 }
