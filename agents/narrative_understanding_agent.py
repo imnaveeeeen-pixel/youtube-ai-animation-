@@ -27,7 +27,7 @@ CONCEPTS = {  # a vocabulary of ideas, not of scenes: each idea maps to ways of 
 }
 EMOTION = {"alarm": r"\b(warn|danger|crash|collapse|threat|breach|leak|shock)\w*", "excitement": r"\b(record|launch|breakthrough|unveil|new|surge|soar)\w*",
            "worry": r"\b(risk|fear|concern|lose|lost|cut|fail)\w*", "curiosity": r"\?|\b(why|how|what if)\b"}
-STOP = {"The", "A", "An", "This", "That", "It", "He", "She", "They", "We", "You", "In", "On", "At", "But", "And", "So", "If", "When", "As", "For", "Is", "Now", "Here", "There", "What", "Why", "How"}
+STOP = {"Tell", "Then", "Think", "Its", "Even", "Anthropic_", "The", "A", "An", "This", "That", "It", "He", "She", "They", "We", "You", "In", "On", "At", "But", "And", "So", "If", "When", "As", "For", "Is", "Now", "Here", "There", "What", "Why", "How"}
 REQUIRED = ("segment_id", "narration", "meaning", "visual_intent", "visual_concept", "environment", "characters", "character_action",
             "emotional_tone", "camera_direction", "objects", "transition_reason")
 
@@ -45,8 +45,24 @@ def validate_segment(seg):
     return seg
 
 
+def _split_long(sentence, target):
+    """Cut a long sentence at the comma or conjunction nearest its middle so each piece is one idea."""
+    words = sentence.split()
+    if len(words) <= target * 1.4:
+        return [sentence]
+    cands = [i + 1 for i, w in enumerate(words[:-2]) if w.endswith(",") or words[i + 1].lower() in ("and", "but", "then", "while", "because", "so", "which")]
+    cands = [i for i in cands if 3 <= i <= len(words) - 3]
+    if not cands:
+        return [sentence]
+    cut = min(cands, key=lambda i: abs(i - len(words) / 2))
+    return _split_long(" ".join(words[:cut]), target) + _split_long(" ".join(words[cut:]), target)
+
+
 def split_segments(script, target_words=16):
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", script.strip()) if s.strip()]
+    sentences = []
+    for s in re.split(r"(?<=[.!?])\s+", script.strip()):
+        if s.strip():
+            sentences += _split_long(s.strip(), target_words)
     segs, cur = [], ""
     for s in sentences:
         if cur and len((cur + " " + s).split()) > target_words:
@@ -60,7 +76,8 @@ def split_segments(script, target_words=16):
 
 
 def entities(text):
-    words = re.findall(r"\b[A-Z][a-zA-Z0-9\-]+(?:\s+[A-Z][a-zA-Z0-9\-]+)*\b", text)
+    words = [m.group(0) for m in re.finditer(r"\b[A-Z][a-zA-Z0-9\-]+(?:\s+[A-Z][a-zA-Z0-9\-]+)*\b", text)
+             if not (m.start() == 0 and " " not in m.group(0) and not re.search(r"[A-Z].*[A-Z]|\d", m.group(0)[1:] or ""))]
     out = []
     for w in words:
         w = " ".join(x for x in w.split() if x not in STOP)
@@ -69,8 +86,14 @@ def entities(text):
     return out
 
 
+WORDNUM = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion|trillion|double|triple)"
+UNIT = r"(?:weeks?|months?|years?|days?|hours?|percent|times|dollars|million|billion|trillion|people|users|jobs)"
+
+
 def numbers(text):
-    return re.findall(r"\$?\d[\d,.]*\s?(?:billion|million|trillion|percent|%|k)?", text)
+    digits = re.findall(r"\$?\d[\d,.]*\s?(?:billion|million|trillion|percent|%|k)?", text)
+    spoken = re.findall(rf"\b{WORDNUM}\s+{UNIT}\b", text, re.I)  # 'six weeks', 'two billion dollars'
+    return digits + spoken
 
 
 def concepts(text):
@@ -135,7 +158,7 @@ def _llm(script, key):
     return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
 
 
-def understand(script, engine="auto", llm_call=None):
+def understand(script, engine="auto", llm_call=None, target_words=16):
     """Return the full narrative understanding. engine: auto (LLM when a key exists, else heuristic), llm, heuristic."""
     key = os.getenv("GEMINI_API_KEY")
     use_llm = engine == "llm" or (engine == "auto" and (key or llm_call))
@@ -145,7 +168,7 @@ def understand(script, engine="auto", llm_call=None):
             validate_segment(s)
         data["engine"] = "llm"
         return data
-    parts = split_segments(script)
+    parts = split_segments(script, target_words)
     segs = [heuristic_segment(i, t, n=len(parts)) for i, t in enumerate(parts)]
     allc = [c for s in segs for c in s["concepts"]]
     top = max(set(allc), key=allc.count) if allc else "general"

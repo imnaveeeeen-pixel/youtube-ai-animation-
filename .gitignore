@@ -7,3 +7,4 @@ __pycache__/
 state/database/
 token*.json
 *.pyc
+__pycache__/
