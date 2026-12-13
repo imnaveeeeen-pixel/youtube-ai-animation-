@@ -11,7 +11,9 @@
   "2026-12-11:brk-long1",
   "2026-12-11:pm",
   "2026-12-12:am",
-  "2026-12-12:pm"
+  "2026-12-12:pm",
+  "2026-12-13:am",
+  "2026-12-13:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -21,7 +23,9 @@
   "https://techcrunch.com/2026/12/10/google-engineer-resigns-over-reckless-pace-of-ai-development/",
   "https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra",
   "https://www.theverge.com/ai-artificial-intelligence/1054318/chamberlain-myq-tos-jan-6-dec-10-revisions-opt-in-ai-training-intellectual-property",
-  "https://techcrunch.com/2026/12/12/ex-openai-and-anthropic-safety-insiders-turn-to-lawmakers-to-rein-in-former-employers/"
+  "https://techcrunch.com/2026/12/12/ex-openai-and-anthropic-safety-insiders-turn-to-lawmakers-to-rein-in-former-employers/",
+  "https://www.wired.com/story/whatsapp-launches-a-scam-alert-tool-heres-how-it-works-and-how-to-turn-it-on/",
+  "https://www.theverge.com/ai-artificial-intelligence/1055420/researchers-derailed-ai-cyberattacks-with-video-games"
  ],
  "videos": [
   {
@@ -104,6 +108,18 @@
    "title": "AI Insiders Just Turned on Their Own Bosses",
    "track": "ai",
    "arm": "shock"
+  },
+  {
+   "id": "-1wl5J6cP4g",
+   "title": "WhatsApp Will Freeze Shady Chats Using On-Device AI",
+   "track": "ai",
+   "arm": "stakes"
+  },
+  {
+   "id": "12FJM3Hc-2U",
+   "title": "Arcade Games Just Trapped an AI Cyberattack",
+   "track": "ai",
+   "arm": "myth"
   }
  ],
  "long_links": [
