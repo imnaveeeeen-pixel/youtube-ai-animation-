@@ -21,17 +21,26 @@ class EdgeProvider(Provider):
         words = []
 
         async def run():
-            com = edge_tts.Communicate(text, voice["voice_id"], rate=voice["settings"].get("rate", "+0%"), pitch=voice["settings"].get("pitch", "+0Hz"), boundary="WordBoundary")
+            com = edge_tts.Communicate(text, voice["voice_id"], rate=voice["settings"].get("rate", "+0%"), pitch=voice["settings"].get("pitch", "+0Hz"))
             with open(out_path, "wb") as f:
                 async for ch in com.stream():
                     if ch["type"] == "audio":
                         f.write(ch["data"])
                     elif ch["type"] == "WordBoundary":
                         words.append((ch["text"], ch["offset"] / 1e7, (ch["offset"] + ch["duration"]) / 1e7))
-        try:
-            asyncio.run(run())
-        except Exception as e:
-            raise VoiceError(f"edge_tts failed for voice {voice['voice_id']}: {e}") from e
+        last = None
+        for attempt in range(3):  # the service sometimes drops a connection; retry the SAME voice, never another one
+            try:
+                words.clear()
+                asyncio.run(run())
+                last = None
+                break
+            except Exception as e:
+                last = e
+                import time
+                time.sleep(2 * (attempt + 1))
+        if last:
+            raise VoiceError(f"edge_tts failed for voice {voice['voice_id']} after 3 tries: {last}") from last
         return words or None
 
 
