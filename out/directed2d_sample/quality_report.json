@@ -1,0 +1,78 @@
+{
+  "video": "out/directed2d_sample/directed2d_sample.mp4",
+  "format": "short",
+  "created": "2026-12-13T07:14:32.145126+00:00",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "video_stream",
+      "status": "PASS",
+      "detail": "h264"
+    },
+    {
+      "name": "audio_stream",
+      "status": "PASS",
+      "detail": "aac"
+    },
+    {
+      "name": "dimensions",
+      "status": "PASS",
+      "detail": "1080x1920 (expected 1080x1920)"
+    },
+    {
+      "name": "fps",
+      "status": "PASS",
+      "detail": "30.0 fps"
+    },
+    {
+      "name": "codec",
+      "status": "PASS",
+      "detail": "h264"
+    },
+    {
+      "name": "duration",
+      "status": "PASS",
+      "detail": "35.0 s"
+    },
+    {
+      "name": "av_sync",
+      "status": "PASS",
+      "detail": "audio/video length differ by 0.00 s"
+    },
+    {
+      "name": "file_size",
+      "status": "PASS",
+      "detail": "4.6 MB"
+    },
+    {
+      "name": "frame_sizes",
+      "status": "PASS",
+      "detail": "[(1080, 1920)]"
+    },
+    {
+      "name": "frame_content",
+      "status": "PASS",
+      "detail": "7 sampled frames have content"
+    },
+    {
+      "name": "sample_rate",
+      "status": "PASS",
+      "detail": "24000 Hz"
+    },
+    {
+      "name": "finite",
+      "status": "PASS",
+      "detail": "all samples finite"
+    },
+    {
+      "name": "not_silent",
+      "status": "PASS",
+      "detail": "rms 0.0800"
+    },
+    {
+      "name": "no_clipping",
+      "status": "PASS",
+      "detail": "peak 0.607"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+1
+00:00:00,000 --> 00:00:01,224
+You think AI labs
+
+2
+00:00:01,224 --> 00:00:02,312
+only race to go
+
+3
+00:00:02,312 --> 00:00:05,538
+faster? Think again. This
+
+4
+00:00:05,538 --> 00:00:07,389
+week, OpenAI admitted it
+
+5
+00:00:07,389 --> 00:00:09,536
+paused training. Its most
+
+6
+00:00:09,536 --> 00:00:11,316
+capable models, back in
+
+7
+00:00:11,316 --> 00:00:13,924
+September. The reason? Safety
+
+8
+00:00:13,924 --> 00:00:16,023
+and security work. Then
+
+9
+00:00:16,023 --> 00:00:17,313
+Anthropic said it is
+
+10
+00:00:17,313 --> 00:00:18,788
+delaying its next model
+
+11
+00:00:19,008 --> 00:00:20,310
+by at least six
+
+12
+00:00:20,310 --> 00:00:22,347
+weeks. Its CEO, Dario
+
+13
+00:00:22,347 --> 00:00:24,341
+Amodei, even proposed a
+
+14
+00:00:24,341 --> 00:00:26,368
+waiting period before a
+
+15
+00:00:26,368 --> 00:00:27,550
+new model can help
+
+16
+00:00:27,550 --> 00:00:29,261
+build its successor. So
+
+17
+00:00:29,261 --> 00:00:30,560
+are the labs finally
+
+18
+00:00:30,560 --> 00:00:31,920
+slowing down, or just
+
+19
+00:00:31,920 --> 00:00:33,543
+buying time? Tell me
+
+20
+00:00:33,543 --> 00:00:34,816
+in the comments.
