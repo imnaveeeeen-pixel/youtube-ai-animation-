@@ -1,0 +1,26 @@
+name: voice-samples
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -U edge-tts
+      - run: python scripts/voice_samples.py
+      - name: Publish samples to the voice-samples branch
+        if: always()
+        run: |
+          [ -d out/voice_samples ] || exit 0
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git checkout -B voice-samples
+          git add -f out/voice_samples
+          git commit -m "voice samples" || exit 0
+          git push --force origin voice-samples
