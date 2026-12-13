@@ -28,7 +28,7 @@ def generate(script, video_id, out_dir, provider=None, identity=None, duration_o
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     text = prepare(script)
-    path = out / f"{video_id}.mp3"
+    path = out / (f"{video_id}.wav" if v["provider"] == "kokoro" else f"{video_id}.mp3")
     words = prov.synthesize(text, v, path)
     from quality.video_validator import probe
     dur = float(probe(path)["format"]["duration"]) if duration_of is None else duration_of(path)

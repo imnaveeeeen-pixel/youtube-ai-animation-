@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-def _fresh_or_resume(folder, spec, fmt, profile, frames):
+def _fresh_or_resume(folder, spec, fmt, profile, frames):  # spec may be a list of everything that affects the pixels
     """Frames on disk are reused only when they were rendered from exactly this spec, format, profile and length; otherwise they are discarded."""
     import hashlib
     h = hashlib.sha256(json.dumps([spec, fmt, profile, frames], sort_keys=True).encode()).hexdigest()
@@ -18,16 +18,24 @@ def _fresh_or_resume(folder, spec, fmt, profile, frames):
         mark.write_text(h)
 
 
-def render_storyboard(storyboard, out_dir, fmt="short", profile="preview", frames=12, only=None):
+def render_storyboard(storyboard, out_dir, fmt="short", profile="preview", frames=12, only=None, mouth=None, fps=None):
+    """frames: int, or {scene_id: n}. mouth: {scene_id: [(start, end, viseme)]} in seconds from the scene start, used to drive the mouth frame by frame."""
     from . import render_controller, scene_builder
     results = []
     for spec in storyboard["scenes"]:
         if only and spec["scene_id"] not in only:
             continue
-        _fresh_or_resume(Path(out_dir) / spec["scene_id"], spec, fmt, profile, frames)
-        scene_builder.build_scene(spec, fmt, frames)
+        n = frames[spec["scene_id"]] if isinstance(frames, dict) else frames
+        _fresh_or_resume(Path(out_dir) / spec["scene_id"], [spec, (mouth or {}).get(spec["scene_id"])], fmt, profile, n)
+        rig = scene_builder.build_scene(spec, fmt, n)
         render_controller.configure(fmt, profile)
-        files = render_controller.render_frames(Path(out_dir) / spec["scene_id"], frames)
+        before = None
+        if rig and mouth and mouth.get(spec["scene_id"]):
+            from audio.lip_sync import viseme_at
+            from . import animation_controller as anim
+            tl, rate = mouth[spec["scene_id"]], fps or render_controller.FPS[fmt]
+            before = lambda f, rig=rig, tl=tl, rate=rate: anim.set_viseme(rig, viseme_at(tl, (f - 1) / rate), f)
+        files = render_controller.render_frames(Path(out_dir) / spec["scene_id"], n, before=before)
         render_controller.release()
         results.append({"scene_id": spec["scene_id"], "frames": [str(f) for f in files]})
     return results

@@ -6,6 +6,7 @@ import bpy
 
 PROFILES = {  # name: {format: (w, h)}, samples
     "preview": {"short": (360, 640), "long": (640, 360), "samples": 6},
+    "sample": {"short": (540, 960), "long": (960, 540), "samples": 8},
     "production": {"short": (1080, 1920), "long": (1280, 720), "samples": 24},
 }
 FPS = {"short": 30, "long": 24}
@@ -26,7 +27,7 @@ def configure(fmt, profile="preview"):
     return s
 
 
-def render_frames(out_dir, frames, step=1):
+def render_frames(out_dir, frames, step=1, before=None):
     """Render frames 1..frames; frames already on disk are skipped so an interrupted job resumes."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -36,6 +37,8 @@ def render_frames(out_dir, frames, step=1):
         path = out / f"frame_{f:05d}.png"
         if not path.exists():
             s.frame_set(f)
+            if before:
+                before(f)
             s.render.filepath = str(path)
             bpy.ops.render.render(write_still=True)
         done.append(path)

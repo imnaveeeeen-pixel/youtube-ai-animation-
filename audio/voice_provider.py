@@ -69,7 +69,26 @@ class ElevenLabsProvider(Provider):
         return words or None
 
 
-PROVIDERS = {"edge_tts": EdgeProvider, "elevenlabs": ElevenLabsProvider}
+class KokoroProvider(Provider):
+    """Local offline voice (Kokoro). No word timing: callers get None and estimate. Used only when the identity file says provider=kokoro."""
+    name = "kokoro"
+    _engine = None
+
+    def synthesize(self, text, voice, out_path):
+        import soundfile as sf
+        from kokoro_onnx import Kokoro
+        from pathlib import Path
+        m = Path(__file__).resolve().parent.parent / "models"
+        if not (m / "kokoro-v1.0.onnx").exists():
+            raise VoiceError("Kokoro model files are missing from models/")
+        if KokoroProvider._engine is None:
+            KokoroProvider._engine = Kokoro(str(m / "kokoro-v1.0.onnx"), str(m / "voices-v1.0.bin"))
+        samples, rate = KokoroProvider._engine.create(text, voice=voice["voice_id"], speed=voice["settings"].get("speed", 1.0), lang="en-us")
+        sf.write(str(out_path), samples, rate)
+        return None
+
+
+PROVIDERS = {"kokoro": KokoroProvider, "edge_tts": EdgeProvider, "elevenlabs": ElevenLabsProvider}
 
 
 def get_provider(voice):
