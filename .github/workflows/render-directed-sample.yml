@@ -1,0 +1,40 @@
+name: render-directed-sample
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch to render from
+        default: feature/claude-youtube-manager
+      plan:
+        description: plan file
+        default: samples/plan_ai_news.json
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          for i in 1 2 3 4; do
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-comic-neue && break
+            sleep 15
+          done
+      - run: pip install numpy pillow soundfile scipy edge-tts==7.4.2 requests pyyaml
+      - run: python scripts/render_directed2d.py ${{ inputs.plan }} --out out/directed2d_sample
+      - name: Publish the render to the sample-renders branch
+        if: always()
+        run: |
+          [ -f out/directed2d_sample/directed2d_sample.mp4 ] || exit 0
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git checkout -B sample-renders
+          git add -f out/directed2d_sample/directed2d_sample.mp4 out/directed2d_sample/quality_report.json out/directed2d_sample/captions.srt
+          git commit -m "directed 2D sample"
+          git push --force origin sample-renders
