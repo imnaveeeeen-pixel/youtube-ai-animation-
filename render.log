@@ -1,0 +1,8 @@
+director model gemini-flash-latest failed: HTTPError 429 Client Error: Too Many Requests for url: https://generativelanguage.googleap
+director model gemini-2.5-flash failed: HTTPError 404 Client Error: Not Found for url: https://generativelanguage.googleapis.com/v
+director model gemini-flash-latest failed: HTTPError 429 Client Error: Too Many Requests for url: https://generativelanguage.googleap
+director model gemini-2.5-flash failed: HTTPError 404 Client Error: Not Found for url: https://generativelanguage.googleapis.com/v
+director model gemini-flash-latest failed: HTTPError 429 Client Error: Too Many Requests for url: https://generativelanguage.googleap
+director model gemini-2.5-flash failed: HTTPError 404 Client Error: Not Found for url: https://generativelanguage.googleapis.com/v
+DIRECTOR: 13 of 14 scenes drawn by the AI director, 1 by the rule-based director | problems: ['13: scene_013: no elements', '13: scene_013: no elements', '13: scene_013: no elements']
+done ['out/test_long/final.mp4']
