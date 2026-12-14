@@ -199,6 +199,8 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
     """Plan every scene, then return a generator of PIL frames. Planning happens now so a failure can be handled by the caller."""
     plans, cs, report = plan_scenes(words, total, long, title, context, trend_note or TREND_NOTE, models, portrait=H > W)
     LAST_REPORT.update(report)
+    if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
+        raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
     rends = [D.SceneRenderer(sc, W, H) for sc in plans]
     for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
         r.stage(0.0)

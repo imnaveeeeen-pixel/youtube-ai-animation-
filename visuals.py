@@ -399,13 +399,9 @@ def frames(script, words, levels, total):
         import direct
         gen, _ = direct.frames(words, levels, total, W, H, FPS, title=script.get("title", ""),
                                context=" ".join(script.get(k, "") for k in ("hook", "body", "closer")), long=False)
-    except Exception as e:
-        gen = None
-        print("!!! CUSTOM SCENE DIRECTOR FAILED, using the old scenes:", type(e).__name__, str(e)[:300])
-    if gen is not None:
-        yield from gen
-        return
-    yield from old_frames(script, words, levels, total)
+    except Exception as e:  # never fall back to the fixed templates: the channel only posts custom drawn scenes
+        raise RuntimeError(f"custom scene director failed, no template video will be posted: {type(e).__name__}: {str(e)[:300]}")
+    yield from gen
 
 
 def old_frames(script, words, levels, total):

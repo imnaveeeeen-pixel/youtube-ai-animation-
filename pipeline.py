@@ -372,8 +372,22 @@ def research(history):
         ids = ",".join(x["id"]["videoId"] for x in found.get("items", []))
         if ids:
             rows = youtube_get("videos", part="snippet,statistics", id=ids).get("items", [])
-            rows.sort(key=lambda v: int(v["statistics"].get("viewCount", 0)), reverse=True)
-            trends = [f'{v["snippet"]["title"]} ({v["statistics"].get("viewCount", 0)} views)' for v in rows[:12]]
+            mine = {v["id"] for v in history.get("videos", [])}
+            rows = [v for v in rows if v["id"] not in mine]
+            now_ = datetime.now(timezone.utc)
+            def velocity(v):  # views per hour since upload: a fresh video with fast views beats an old one with many
+                age = max((now_ - datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))).total_seconds() / 3600, 2)
+                return int(v["statistics"].get("viewCount", 0)) / age
+            rows.sort(key=velocity, reverse=True)
+            trends = [f'{v["snippet"]["title"]} ({v["statistics"].get("viewCount", 0)} views, {velocity(v):.0f}/hour)' for v in rows[:12]]
+            titles = [v["snippet"]["title"] for v in rows[:12]]
+            if titles:
+                n = len(titles)
+                pats = {"a number in the title": sum(bool(re.search(r"\d", t)) for t in titles), "a question": sum("?" in t for t in titles),
+                        "ALL-CAPS word": sum(bool(re.search(r"\b[A-Z]{3,}\b", t)) for t in titles),
+                        "a company name (OpenAI, Google, Nvidia, Meta, Apple, Microsoft, Anthropic)": sum(bool(re.search(r"OpenAI|Google|Nvidia|NVIDIA|Meta|Apple|Microsoft|Anthropic|ChatGPT|Gemini|Claude|Grok|xAI", t)) for t in titles)}
+                trends.append("PATTERN of the fastest-growing US videos right now: " + "; ".join(f"{k} in {c} of {n}" for k, c in pats.items() if c))
+            print("trending videos used for guidance:", len(rows[:12]))
         stats = my_stats(history)
         winners = [s["title"] for s in sorted(stats, key=lambda s: -s["views"])[:5]]
         old = [s for s in stats if s["arm"] and (datetime.now(timezone.utc) - datetime.fromisoformat(s["published"].replace("Z", "+00:00"))).days >= 1]

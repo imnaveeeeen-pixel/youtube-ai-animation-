@@ -20,12 +20,15 @@ def avatar(out):
     W = 800
     pen = Pen(W, W, W)
     bg(pen)
-    pen.ellipse(400, 420, 330, 330, (36, 60, 140), w=0)
-    S.person(pen, 400, 1010, "host", pose="stand", face="smile", scale=2.9)
+    pen.ellipse(400, 430, 330, 330, (36, 60, 140), w=0)
+    S.person(pen, 400, 1420, "host", pose="stand", face="smile", scale=4.3)  # head and shoulders fill the circle YouTube will crop to
     img = pen.img.resize((W, W), Image.LANCZOS)
-    d = ImageDraw.Draw(img)
-    d.ellipse((6, 6, W - 6, W - 6), outline=YEL, width=14)
-    img.save(out)
+    mask = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, W - 1, W - 1), fill=255)
+    out_img = Image.new("RGB", (W, W), (14, 18, 48))
+    out_img.paste(img, (0, 0), mask)
+    ImageDraw.Draw(out_img).ellipse((6, 6, W - 6, W - 6), outline=YEL, width=14)
+    out_img.save(out)
 
 
 def banner(out):

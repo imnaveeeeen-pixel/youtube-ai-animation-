@@ -15,6 +15,16 @@ for i in range(0, len(ids), 50):
     print("API", r.status_code, r.text[:150] if r.status_code != 200 else "")
     for it in r.json().get("items", []):
         rows[it["id"]] = it
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+ch = requests.get("https://www.googleapis.com/youtube/v3/channels", timeout=30,
+                  params={"part": "snippet,statistics,brandingSettings", "mine": "false", "forHandle": "@UrDailyAi", "key": key}).json().get("items", [])
+if ch:
+    c = ch[0]
+    print("CHANNEL:", c["snippet"].get("title"), "| country:", c["snippet"].get("country", "not set"), "| default language:", c["snippet"].get("defaultLanguage", c.get("brandingSettings", {}).get("channel", {}).get("defaultLanguage", "not set")),
+          "| subscribers:", c["statistics"].get("subscriberCount"), "| total views:", c["statistics"].get("viewCount"), "| videos:", c["statistics"].get("videoCount"))
+else:
+    print("CHANNEL: handle lookup returned nothing")
 print(f"\n{len(rows)} of {len(ids)} videos are public (the rest are scheduled, private or deleted)\n")
 shorts, longs = [], []
 for v in videos:
@@ -33,7 +43,11 @@ for v in videos:
         custom = "yes" if px[0] > 180 and px[1] < 90 and px[2] < 100 else "no"
     except Exception:
         pass
-    print(f"LIVE {v['id']} | {views:>5} views {likes:>3} likes {comments:>2} comments | {secs//60}:{secs%60:02d} | custom thumbnail: {custom} | {it['snippet']['title'][:55]}")
+    pub = datetime.fromisoformat(it["snippet"]["publishedAt"].replace("Z", "+00:00"))
+    age_h = max((datetime.now(timezone.utc) - pub).total_seconds() / 3600, 1)
+    when = f"{pub.astimezone(ZoneInfo('America/New_York')):%a %H:%M} ET / {pub.astimezone(ZoneInfo('Asia/Kolkata')):%H:%M} IST"
+    print(f"LIVE {v['id']} | live {when}, {age_h/24:.1f} days, {views/age_h:.1f} views/hour | {it['snippet'].get('defaultAudioLanguage', '-')} |", end=" ")
+    print(f"{v['id']} | {views:>5} views {likes:>3} likes {comments:>2} comments | {secs//60}:{secs%60:02d} | custom thumbnail: {custom} | {it['snippet']['title'][:55]}")
     (shorts if secs <= 62 else longs).append(views)
 print()
 if shorts:
