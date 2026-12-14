@@ -143,7 +143,7 @@ NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "val
 STR = ("text", "text2", "name")
 
 
-def repair_scene(sc, n=0):
+def repair_scene(sc, n=0, portrait=True):
     sc = dict(sc)
     sc["scene_id"] = sc.get("scene_id") or f"scene_{n:03d}"
     bd = sc.get("backdrop") if isinstance(sc.get("backdrop"), dict) else {}
@@ -173,6 +173,15 @@ def repair_scene(sc, n=0):
                     e[k] = float(e[k])
                 except (TypeError, ValueError):
                     del e[k]
+        DW, DH = (540.0, 960.0) if portrait else (1280.0, 720.0)
+        for k, full in (("w", DW), ("h", DH), ("r", DW)):  # the AI sometimes gives fractions (0.3) instead of design units (160)
+            if k in e and 0 < e[k] <= 1.5:
+                e[k] *= full
+        if "size" in e:
+            e["size"] = e["size"] * 100 if 0 < e["size"] <= 1 else e["size"]
+            e["size"] = max(e["size"], 22.0 if portrait else 28.0)
+        if "w" in e and t in ("sign", "text_card", "label", "quote"):
+            e["w"] = max(e["w"], 80.0)
         for k in ("x", "y", "tx", "ty"):
             if k in e:
                 e[k] = min(max(e[k], 0.0), 1.0)
@@ -221,12 +230,16 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
         for attempt in range(4 if use_ai else 0):
             try:
                 data = _gemini(_prompt(batch, context, portrait, title, trend_note, prev), models)
-                for sc in data.get("scenes", []):
+                if isinstance(data, list):
+                    data = {"scenes": data}
+                for sc in (data.get("scenes") if isinstance(data.get("scenes"), list) else []):
+                    if not isinstance(sc, dict):
+                        continue
                     i = int(sc.get("i", -1))
                     if i in {c["i"] for c in batch} and i not in got:
                         sc["scene_id"] = f"scene_{i:03d}"
                         try:
-                            sc = repair_scene(sc, i)
+                            sc = repair_scene(sc, i, portrait)
                             D.validate_scene(sc)
                             D.draw_scene(sc, 270, 480, set(range(len(sc["elements"]))))  # a drawing error now means a retry, not a failed video
                             got[i] = sc
