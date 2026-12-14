@@ -804,18 +804,23 @@ def render(script, audio, words):
 
 
 # ---------- upload ----------
+LEAD = 62  # every video is uploaded as private and goes public at least this many minutes later, so you can check it first
+
+
 def publish_time(now):
     forced = os.getenv("PUBLISH_AT")  # manual catch-up runs can name an exact time (UTC, ISO format)
     if forced:
         t = datetime.fromisoformat(forced.replace("Z", "+00:00"))
-        if t > now + timedelta(minutes=15):
+        if t > now + timedelta(minutes=LEAD):
             return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if MODE == "breaking":  # news is only worth something while it is fresh
-        return (now + timedelta(minutes=45 if FORMAT == "long" else 12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return (now + timedelta(minutes=LEAD + (15 if FORMAT == "long" else 0))).strftime("%Y-%m-%dT%H:%M:%SZ")
     local = now.astimezone(PUB_TZ)
     target = local.replace(hour=PUBLISH_HOUR_ET, minute=0, second=0, microsecond=0)
-    if target <= local + timedelta(minutes=15):
-        target = local + timedelta(minutes=20)  # late run: publish shortly
+    if target <= local + timedelta(minutes=LEAD):
+        target = local + timedelta(minutes=LEAD + 5)  # late run: still a full hour to check it before it goes public
+        if target.hour >= 23 or target.hour < 7:  # never publish in the middle of the US night
+            target = (target + timedelta(days=1 if target.hour >= 23 else 0)).replace(hour=9, minute=0, second=0, microsecond=0)
     return target.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
