@@ -1,7 +1,7 @@
 name: ai-breaking
 on:
   schedule:
-    - cron: "*/15 * * * *"   # every 15 minutes: a cheap check first, the heavy work only when a story is breaking out
+    - cron: "7 * * * *"   # every hour: a cheap check first, the heavy work only when a story is breaking out
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,6 +25,7 @@ jobs:
           TRACK: ai
           MODE: breaking
           FORMAT: short
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
       - name: Install video tools
         if: steps.gate.outputs.any == 'true'
         run: |
@@ -47,7 +48,7 @@ jobs:
           for f in kokoro-v1.0.onnx voices-v1.0.bin; do
             [ -f models/$f ] || { curl -fsSL --retry 5 -o models/$f.part $B/$f && mv models/$f.part models/$f; }
           done
-      - name: Breaking Short (simple, 12 minutes to publish)
+      - name: Breaking Short (extra, on top of the daily two; goes public an hour later)
         if: steps.gate.outputs.short == 'true'
         run: python pipeline.py
         env:

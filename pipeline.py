@@ -100,7 +100,7 @@ MODE = os.getenv("MODE") or ""  # "breaking" = a Short about a story that just b
 BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs (3 outlets, or 120 Hacker News points)
 QUESTION = ""
 BLONG = MODE == "breaking" and FORMAT == "long"  # the detailed 3-minute video about a breaking story
-FALLBACK_UTC = {"short": 21, "long": 18}  # if nothing broke out by then, cover the day's top story anyway so the channel never goes quiet
+FALLBACK_UTC = {"short": 99, "long": 99}  # off: breakout Shorts are extra, only for real breakouts (never a filler to reach a quota)  # if nothing broke out by then, cover the day's top story anyway so the channel never goes quiet
 EVERGREEN = [  # real questions people search for; each becomes one explainer built from recent reporting
     {"q": "Will AI take your job?", "kw": ["jobs", "layoff", "workers", "employment", "automation", "hiring"]},
     {"q": "What is an AI agent and how does it work?", "kw": ["agent", "agents", "autonomous", "assistant"]},
@@ -286,11 +286,25 @@ def rank_breakout(items):
         print("Hacker News check skipped:", e)
         hits = []
     keys = [keywords(x["title"]) for x in items]
+    yt = []  # what US viewers are watching on YouTube right now: fresh AI-news videos and how fast they gain views
+    if os.getenv("YT_API_KEY"):
+        try:
+            since = (datetime.now(timezone.utc) - timedelta(hours=18)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            found = youtube_get("search", part="snippet", q="AI news", type="video", order="viewCount", regionCode="US",
+                                relevanceLanguage="en", publishedAfter=since, maxResults=25)
+            stats = youtube_get("videos", part="snippet,statistics", id=",".join(v["id"]["videoId"] for v in found.get("items", [])))
+            for v in stats.get("items", []):
+                age = max((datetime.now(timezone.utc) - datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))).total_seconds() / 3600, 1)
+                yt.append((keywords(v["snippet"]["title"]), int(v["statistics"].get("viewCount", 0)) / age, v["snippet"]["title"]))
+        except Exception as e:
+            print("YouTube trend check skipped:", e)
     for i, x in enumerate(items):
         outlets = {items[j]["outlet"] for j in range(len(items)) if j != i and len(keys[j] & keys[i]) >= 3}
         points = max([p for t, p, u in hits if (u and u.split("?")[0] == x["link"].split("?")[0]) or len(keywords(t) & keys[i]) >= 3] or [0])
-        x["buzz"] = len(outlets) * 40 + points
-        x["buzz_note"] = f"{len(outlets) + 1} outlets, {points} Hacker News points"
+        match = max([(v, t) for k, v, t in yt if len(k & keys[i]) >= 3] or [(0, "")])
+        yt_boost = int(min(60 + match[0] / 10, 200)) if match[0] >= 150 else 0  # a US video on this story gaining 150+ views an hour
+        x["buzz"] = len(outlets) * 40 + points + yt_boost
+        x["buzz_note"] = f"{len(outlets) + 1} outlets, {points} Hacker News points" + (f", YouTube video taking off ({match[0]:.0f} views/hour): {match[1][:50]}" if yt_boost else "")
         # our best Short so far was a person in conflict with a big company ("engineer quits over weapons"): nudge that kind of story up
         x["rank"] = x["buzz"] + (30 if CONFLICT.search(x["title"]) else 0)
     items.sort(key=lambda x: -x["rank"])
