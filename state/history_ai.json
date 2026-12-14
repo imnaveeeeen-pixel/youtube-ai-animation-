@@ -13,7 +13,9 @@
   "2026-12-12:am",
   "2026-12-12:pm",
   "2026-12-13:am",
-  "2026-12-13:pm"
+  "2026-12-13:pm",
+  "2026-12-14:am",
+  "2026-12-14:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -25,7 +27,9 @@
   "https://www.theverge.com/ai-artificial-intelligence/1054318/chamberlain-myq-tos-jan-6-dec-10-revisions-opt-in-ai-training-intellectual-property",
   "https://techcrunch.com/2026/12/12/ex-openai-and-anthropic-safety-insiders-turn-to-lawmakers-to-rein-in-former-employers/",
   "https://www.wired.com/story/whatsapp-launches-a-scam-alert-tool-heres-how-it-works-and-how-to-turn-it-on/",
-  "https://www.theverge.com/ai-artificial-intelligence/1055420/researchers-derailed-ai-cyberattacks-with-video-games"
+  "https://www.theverge.com/ai-artificial-intelligence/1055420/researchers-derailed-ai-cyberattacks-with-video-games",
+  "https://www.theverge.com/report/1055225/openai-chatgpt-water-electricity-disclosures",
+  "https://techcrunch.com/2026/12/13/researchers-found-that-video-games-like-tetris-can-hinder-ai-cyberattacks/"
  ],
  "videos": [
   {
@@ -120,6 +124,18 @@
    "title": "Arcade Games Just Trapped an AI Cyberattack",
    "track": "ai",
    "arm": "myth"
+  },
+  {
+   "id": "O0zVFuGdnf8",
+   "title": "OpenAI Just Dropped a Bombshell About ChatGPT Energy",
+   "track": "ai",
+   "arm": "myth"
+  },
+  {
+   "id": "uiYHND8R6sE",
+   "title": "Can Playing Tetris Really Block AI Cyberattacks?",
+   "track": "ai",
+   "arm": "question"
   }
  ],
  "long_links": [
