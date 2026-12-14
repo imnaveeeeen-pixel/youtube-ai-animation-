@@ -309,9 +309,9 @@ def draw_element(pen, e, heads):
         size = e.get("size", 26) * s
         n = len(wrap(pen, e.get("text", ""), size, w - 24))
         hh = n * size * 1.25 + 26
-        pen.rect(x - 5 * s, y - hh * 0.2, x + 5 * s, y, (110, 80, 56), w=2)
-        pen.rect(x - w / 2, y - hh - 30 * s, x + w / 2, y - 30 * s, rgb(col, (250, 244, 222)), r=10)
-        block(pen, x, y - hh / 2 - 30 * s, e.get("text", ""), size, INK, w - 24)
+        pen.rect(x - 6 * s, y - 80 * s, x + 6 * s, y, (110, 80, 56), w=2)
+        pen.rect(x - w / 2, y - hh - 70 * s, x + w / 2, y - 70 * s, rgb(col, (250, 244, 222)), r=10)
+        block(pen, x, y - hh / 2 - 70 * s, e.get("text", ""), size, INK, w - 24)
     elif t == "text_card":
         w = e.get("w", DW * 0.84)
         size = e.get("size", 56)
@@ -326,7 +326,7 @@ def draw_element(pen, e, heads):
             pen.text(x, y + r * 0.3, e["text"], r * 0.7, INK)
             pen.text(x, y - r * 0.5, e.get("text2", ""), r * 0.4, (255, 255, 255))
     elif t == "label":
-        block(pen, x, y, e.get("text", ""), e.get("size", 30) * s, rgb(col, INK), e.get("w", 300))
+        block(pen, x, y, e.get("text", ""), e.get("size", 30) * s, rgb(col, (255, 255, 255) if getattr(pen, 'dark', False) else INK), e.get("w", 300))
     elif t == "arrow":
         tx, ty = e.get("tx", 0.8) * DW, e.get("ty", 0.5) * DH
         c = rgb(col, (240, 80, 60))
@@ -384,6 +384,7 @@ def draw_scene(plan_scene, W, H, visible):
     DH = 960 if H > W else 720
     pen = Pen(W, H, DH)
     backdrop(pen, plan_scene.get("backdrop", {}))
+    pen.dark = plan_scene.get("backdrop", {}).get("kind") in ("tech", "stage", "black", "city")
     heads = {}
     for i, e in enumerate(plan_scene["elements"]):
         if i in visible:
