@@ -36,7 +36,7 @@ OUTLETS = {"openai.com": "OpenAI", "blog.google": "Google", "huggingface.co": "H
            "thehindubusinessline.com": "BusinessLine", "moneycontrol.com": "Moneycontrol"}
 TRACK = os.getenv("TRACK") or "ai"
 NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long video) in New York time
-    "ai": dict(voice="am_michael", hours=(9, 17, 14), days=(0, 4), cat="28", query="AI news", label="AI NEWS",
+    "ai": dict(voice="am_michael", hours=(12, 19, 14), days=(4,), cat="28", query="AI news", label="AI NEWS",
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),

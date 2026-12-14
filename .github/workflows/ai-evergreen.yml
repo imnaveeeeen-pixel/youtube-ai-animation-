@@ -1,8 +1,6 @@
 name: ai-evergreen
 on:
-  schedule:
-    - cron: "0 16 * * 3"    # Wednesday explainer (publishes 2 PM New York)
-    - cron: "30 17 * * 3"   # backup
+  # weekly schedule paused: one long video a week (Friday roundup); run this by hand when wanted
   workflow_dispatch:
 permissions:
   contents: write

@@ -63,7 +63,7 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
       - name: Breaking 3-minute video (detailed)
-        if: steps.gate.outputs.long == 'true'
+        if: false && steps.gate.outputs.long == 'true'  # paused: one long video a week
         run: python pipeline.py
         env:
           TRACK: ai
