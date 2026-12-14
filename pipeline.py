@@ -429,7 +429,8 @@ hook: at most 11 words, concrete, spoken first. body: 55-75 words (count them, n
 what happened, why it matters to the viewer. closer: at most 14 words, ends with a
 specific question and a reason to subscribe.
 MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
-Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
+thumb_main: the ONE thing this is about, 1-3 words, printed huge on the cover (a company, product or person, or a striking claim); thumb_sub: 2-4 words on why it matters.
+Return JSON: {{"title": "under 70 chars", "thumb_main": "", "thumb_sub": "", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
 images: 4 stock-photo search phrases of 2-4 words, one each for hook, what happened, why it
 matters, closer. Show objects or places that fit the story. No people's names, brands or logos.
 TRENDS:
@@ -452,7 +453,8 @@ Do not say "today" unless the source does. American English, friendly, use "you"
 hook: at most 11 words. body: 55-75 words (count them, never fewer than 50): what happened, one term explained simply,
 why it matters to the viewer. closer: at most 14 words, a question plus a reason to subscribe.
 MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
-Return JSON: {{"title": "under 70 chars", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
+thumb_main: the ONE thing this is about, 1-3 words, printed huge on the cover (a company, product or person, or a striking claim); thumb_sub: 2-4 words on why it matters.
+Return JSON: {{"title": "under 70 chars", "thumb_main": "", "thumb_sub": "", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
 images: 4 stock-photo search phrases of 2-4 words, one each for hook, what happened, why it
 matters, closer. Show objects or places that fit the story. No people's names, brands or logos.
 TRENDS:
@@ -1086,13 +1088,10 @@ def main():
         name = items[script["source_id"]].get("outlet", "")
         try:
             import scenes
-            if MODE == "breaking":
-                main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
-                if not main_:
-                    main_, sub_ = scenes.split_headline(script["title"])
-                thumb = scenes.breaking_thumbnail(main_, sub_, OUT, seed=len(script["title"]))
-            else:
-                thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="office")
+            main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
+            if not main_:
+                main_, sub_ = scenes.split_headline(script["title"])
+            thumb = scenes.short_cover(main_, sub_, OUT, NICHE.get("label", "NEWS"), seed=len(script["title"]), mood=script.get("mood", "shocked"), breaking=MODE == "breaking")
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     import visuals

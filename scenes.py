@@ -749,3 +749,91 @@ def breaking_thumbnail(main, sub, out, seed=0):
     path = Path(out) / "thumb.jpg"
     img.save(path, quality=90)
     return path
+
+
+# ---------------- custom cover for Shorts (vertical 1080x1920) ----------------
+COVER_PALETTES = [  # (top, bottom, burst, accent)
+    ((10, 24, 70), (180, 30, 50), (255, 255, 255), (255, 214, 10)),
+    ((8, 8, 30), (70, 30, 140), (255, 90, 120), (255, 224, 40)),
+    ((0, 40, 90), (0, 120, 200), (255, 255, 255), (255, 80, 60)),
+    ((20, 20, 24), (200, 20, 40), (255, 220, 60), (255, 255, 255)),
+    ((0, 60, 70), (20, 160, 120), (255, 255, 255), (255, 214, 10)),
+]
+COVER_ICONS = [(r"quit|resign|fired|leave|walk", "door"), (r"ban|block|lock|privacy|secret|safe", "lock"), (r"chip|nvidia|gpu|hardware", "chip"),
+               (r"sue|lawsuit|court|law|regulat|senate|congress|eu\b", "scale"), (r"\$|billion|million|price|cost|invest|funding|valuation", "dollar"),
+               (r"launch|release|new|unveil|debut|rocket", "rocket"), (r"warn|risk|danger|threat|attack|hack|leak", "warning"),
+               (r"job|work|hire|layoff", "building"), (r"phone|app|message|whatsapp|iphone|android", "phone"), (r"brain|model|gpt|gemini|claude|llm|ai\b", "brain"),
+               (r"video|watch|see|eye", "eye"), (r"pause|delay|stop|halt", "pause")]
+
+
+def cover_icon(text):
+    for pat, name in COVER_ICONS:
+        if re.search(pat, text.lower()):
+            return name
+    return "bolt"
+
+
+def short_cover(main, sub, out, badge="AI NEWS", seed=0, mood="shocked", breaking=False):
+    """A custom vertical cover for a Short: big shocked host, huge words, a topic icon, a badge. Colours change from video to video."""
+    from pathlib import Path
+    import directed2d as D
+    top, bottom, burst, accent = COVER_PALETTES[seed % len(COVER_PALETTES)]
+    W, H = 1080, 1920
+    pen = Pen(W, H, H)
+    pen.gradient(top, bottom, 0, pen.DH)
+    cx, cy = W / 2, 1330
+    import math
+    for i in range(18):  # sunburst rays behind the host
+        a0, a1 = i * 2 * math.pi / 18, (i + 0.5) * 2 * math.pi / 18
+        pen.poly([(cx, cy), (cx + 1700 * math.cos(a0), cy + 1700 * math.sin(a0)), (cx + 1700 * math.cos(a1), cy + 1700 * math.sin(a1))],
+                 tuple(int(c * 0.22 + b * 0.78) for c, b in zip(burst, (top[0] // 2 + 90, top[1] // 2 + 90, top[2] // 2 + 90))))
+    pen.ellipse(cx, cy + 20, 380, 380, tuple(min(255, c + 40) for c in bottom), w=0)
+    face = {"excited": "laugh", "shocked": "shock", "worried": "worry", "angry": "angry", "happy": "smile", "sad": "frown"}.get(mood, "shock")
+    person(pen, cx, 2070, "host", pose="cheeks" if face in ("shock", "worry") else "point", face=face, scale=3.6)
+    ic = cover_icon(f"{main} {sub}")
+    pen.ellipse(890, 1220, 128, 128, accent, w=0)
+    pen.ellipse(890, 1220, 112, 112, (255, 255, 255), w=0)
+    D.icon(pen, ic, 890, 1220, 80)
+    img = pen.img.resize((W, H), Image.LANCZOS)
+    d = ImageDraw.Draw(img)
+    # badge
+    bf = hand_font(64)
+    label = "BREAKING" if breaking else badge
+    bw = bf.getlength(label) + 80
+    col = (215, 20, 35) if breaking else accent
+    d.rounded_rectangle((60, 80, 60 + bw, 190), 28, fill=col, outline="white", width=7)
+    d.text((60 + bw / 2, 135), label, font=bf, fill="white" if breaking else (20, 20, 40), anchor="mm")
+    # headline: as big as fits in 3 lines
+    words = main.upper().split()[:6]
+    size = 210
+    while size > 96:
+        f = hand_font(size)
+        lines, cur = [], ""
+        for w_ in words:
+            t_ = (cur + " " + w_).strip()
+            if f.getlength(t_) > W - 140 and cur:
+                lines.append(cur)
+                cur = w_
+            else:
+                cur = t_
+        lines.append(cur)
+        if len(lines) <= 3 and max(f.getlength(l) for l in lines) <= W - 140:
+            break
+        size -= 12
+    y = 250
+    for n, l in enumerate(lines):
+        d.text((W / 2, y), l, font=f, fill=accent if n == 0 else "white", anchor="mt", stroke_width=14, stroke_fill="black")
+        y += int(size * 1.08)
+    if sub:
+        sub = sub.upper()
+        ssz = 76
+        while ssz > 40 and hand_font(ssz).getlength(sub) > W - 200:
+            ssz -= 4
+        sf = hand_font(ssz)
+        sw = sf.getlength(sub) + 80
+        d.rounded_rectangle((W / 2 - sw / 2, y + 20, W / 2 + sw / 2, y + 140), 26, fill="white", outline="black", width=6)
+        d.text((W / 2, y + 80), sub, font=sf, fill=(190, 20, 30), anchor="mm")
+    d.rounded_rectangle((18, 18, W - 18, H - 18), 40, outline=accent, width=14)
+    path = Path(out) / "thumb.jpg"
+    img.convert("RGB").save(path, quality=92)
+    return path
