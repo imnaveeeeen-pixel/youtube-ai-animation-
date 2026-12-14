@@ -135,6 +135,67 @@ def rule_scene(c, n, portrait):
     return {"scene_id": f"scene_{n:03d}", "backdrop": {"kind": backs[n % len(backs)]}, "camera": {"move": ["push", "pull", "pan_left", "pan_right", "push"][n % 5]}, "elements": els}
 
 
+
+# ---------------- repair: the AI sometimes writes sloppy plans (wrong keys, numbers as text); fix what is fixable ----------------
+ALIAS = {"text": "label", "speech_bubble": "quote", "bubble": "quote", "character": "person", "host": "person", "human": "person", "card": "text_card",
+         "textcard": "text_card", "monitor": "screen", "chart": "screen", "number": "screen", "browser": "screen", "chat": "screen", "signpost": "sign"}
+NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "value")
+STR = ("text", "text2", "name")
+
+
+def repair_scene(sc, n=0):
+    sc = dict(sc)
+    sc["scene_id"] = sc.get("scene_id") or f"scene_{n:03d}"
+    bd = sc.get("backdrop") if isinstance(sc.get("backdrop"), dict) else {}
+    if bd.get("kind") not in D.BACKDROPS:
+        bd = {"kind": "room"}
+    sc["backdrop"] = bd
+    cam = sc.get("camera") if isinstance(sc.get("camera"), dict) else {}
+    sc["camera"] = {"move": cam.get("move") if cam.get("move") in D.MOVES else "still"}
+    out, speaker = [], False
+    for e in sc.get("elements") if isinstance(sc.get("elements"), list) else []:
+        if not isinstance(e, dict):
+            continue
+        e = dict(e)
+        t = str(e.get("type") or e.get("element") or e.get("kind") or "").lower().strip()
+        if t not in D.TYPES and t in ALIAS:
+            if t in ("chart", "number", "browser", "chat"):
+                e.setdefault("kind", t)
+            if t == "host":
+                e.setdefault("who", "host")
+            t = ALIAS[t]
+        if t not in D.TYPES:
+            continue
+        e["type"] = t
+        for k in NUM:
+            if k in e:
+                try:
+                    e[k] = float(e[k])
+                except (TypeError, ValueError):
+                    del e[k]
+        for k in ("x", "y", "tx", "ty"):
+            if k in e:
+                e[k] = min(max(e[k], 0.0), 1.0)
+        if "at" in e:
+            e["at"] = min(max(e["at"], 0.0), 0.95)
+        for k in STR:
+            if k in e:
+                e[k] = str(e[k])[:60]
+        if t == "icon" and e.get("name") not in D.ICONS:
+            e["name"] = "star"
+        if t == "screen" and e.get("kind", "browser") not in D.SCREEN_KINDS:
+            e["kind"] = "text"
+        if t == "person":
+            if e.get("who", "host") not in D.S.CAST:
+                e["who"] = "host"
+            if e.get("speaker"):
+                if speaker or e.get("who", "host") != "host":
+                    e["speaker"] = False
+                speaker = speaker or bool(e.get("speaker"))
+        out.append(e)
+    sc["elements"] = out[:9]
+    return sc
+
 # ---------------- the AI director ----------------
 def _prompt(batch, context, portrait, title, trend_note, prev):
     fmt = ("VERTICAL 9:16 phone video. Design space is about 540 wide x 960 tall units. Screens are about 200-260 wide; keep x between 0.15 and 0.85; things must not overlap the host."
@@ -163,10 +224,11 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
                 for sc in data.get("scenes", []):
                     i = int(sc.get("i", -1))
                     if i in {c["i"] for c in batch} and i not in got:
-                        sc.setdefault("backdrop", {"kind": "room"})
                         sc["scene_id"] = f"scene_{i:03d}"
                         try:
+                            sc = repair_scene(sc, i)
                             D.validate_scene(sc)
+                            D.draw_scene(sc, 270, 480, set(range(len(sc["elements"]))))  # a drawing error now means a retry, not a failed video
                             got[i] = sc
                         except Exception as e:
                             report["errors"].append(f"{i}: {e}")
@@ -199,6 +261,15 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
     """Plan every scene, then return a generator of PIL frames. Planning happens now so a failure can be handled by the caller."""
     plans, cs, report = plan_scenes(words, total, long, title, context, trend_note or TREND_NOTE, models, portrait=H > W)
     LAST_REPORT.update(report)
+    for n, sc in enumerate(plans):  # last line of defence: a scene that cannot be drawn is replaced by one drawn from its own words
+        try:
+            D.draw_scene(sc, 270, 480, set(range(len(sc["elements"]))))
+        except Exception as e:
+            print("scene", n, "could not be drawn, using the rule-based drawing:", type(e).__name__, str(e)[:80])
+            nsc = D.validate_scene(rule_scene(cs[n], n, H > W))
+            nsc["narration"] = cs[n]["text"]
+            plans[n] = nsc
+            report["rule_based"] += 1
     if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
         raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
     rends = [D.SceneRenderer(sc, W, H) for sc in plans]
