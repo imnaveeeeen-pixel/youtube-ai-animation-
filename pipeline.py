@@ -303,7 +303,8 @@ def rank_breakout(items):
         points = max([p for t, p, u in hits if (u and u.split("?")[0] == x["link"].split("?")[0]) or len(keywords(t) & keys[i]) >= 3] or [0])
         match = max([(v, t) for k, v, t in yt if len(k & keys[i]) >= 3] or [(0, "")])
         yt_boost = int(min(60 + match[0] / 10, 200)) if match[0] >= 150 else 0  # a US video on this story gaining 150+ views an hour
-        x["buzz"] = len(outlets) * 40 + points + yt_boost
+        launch = 50 if len(outlets) >= 2 and re.search(r"OpenAI|Google|Anthropic|Meta\b|Microsoft|Apple|Nvidia|xAI|Amazon|Gemini|ChatGPT|Claude", x["title"]) and re.search(r"launch|unveil|introduc|releas|debut|rolls? out|announce|offers|claims", x["title"], re.I) else 0  # a big-company product launch covered by several outlets
+        x["buzz"] = len(outlets) * 40 + points + yt_boost + launch
         x["buzz_note"] = f"{len(outlets) + 1} outlets, {points} Hacker News points" + (f", YouTube video taking off ({match[0]:.0f} views/hour): {match[1][:50]}" if yt_boost else "")
         # our best Short so far was a person in conflict with a big company ("engineer quits over weapons"): nudge that kind of story up
         x["rank"] = x["buzz"] + (30 if CONFLICT.search(x["title"]) else 0)
