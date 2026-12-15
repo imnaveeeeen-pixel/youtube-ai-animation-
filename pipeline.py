@@ -239,7 +239,7 @@ def fetch_news(seen):
     if TRACK == "crime":
         return crime_items(seen)
     import feedparser, requests
-    items, cutoff = [], time.time() - (8 if MODE == "breaking" else 21 * 24 if MODE == "evergreen" else 24 if TRACK == "markets" else 72 if FORMAT == "long" else 48) * 3600
+    items, cutoff = [], time.time() - (20 if MODE == "breaking" else 21 * 24 if MODE == "evergreen" else 24 if TRACK == "markets" else 72 if FORMAT == "long" else 48) * 3600
     for url in FEEDS:
         try:  # one broken feed must never stop the run
             r = requests.get(url, timeout=30, headers={"User-Agent": "ai-news-bot/1.0"})

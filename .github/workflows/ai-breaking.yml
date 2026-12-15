@@ -1,7 +1,8 @@
 name: ai-breaking
 on:
   schedule:
-    - cron: "7 * * * *"   # every hour: a cheap check first, the heavy work only when a story is breaking out
+    - cron: "7 * * * *"
+    - cron: "37 * * * *"   # second chance each hour: GitHub often skips scheduled runs   # every hour: a cheap check first, the heavy work only when a story is breaking out
   workflow_dispatch:
 permissions:
   contents: write
