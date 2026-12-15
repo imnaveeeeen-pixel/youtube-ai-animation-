@@ -15,7 +15,8 @@
   "2026-12-13:am",
   "2026-12-13:pm",
   "2026-12-14:am",
-  "2026-12-14:pm"
+  "2026-12-14:pm",
+  "2026-12-15:brk-short1"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -29,7 +30,8 @@
   "https://www.wired.com/story/whatsapp-launches-a-scam-alert-tool-heres-how-it-works-and-how-to-turn-it-on/",
   "https://www.theverge.com/ai-artificial-intelligence/1055420/researchers-derailed-ai-cyberattacks-with-video-games",
   "https://www.theverge.com/report/1055225/openai-chatgpt-water-electricity-disclosures",
-  "https://techcrunch.com/2026/12/13/researchers-found-that-video-games-like-tetris-can-hinder-ai-cyberattacks/"
+  "https://techcrunch.com/2026/12/13/researchers-found-that-video-games-like-tetris-can-hinder-ai-cyberattacks/",
+  "https://techcrunch.com/2026/12/14/openais-skydive-offers-high-speed-voice-controlled-computer-use/"
  ],
  "videos": [
   {
@@ -136,6 +138,13 @@
    "title": "Can Playing Tetris Really Block AI Cyberattacks?",
    "track": "ai",
    "arm": "question"
+  },
+  {
+   "id": "8HOdguCVh2o",
+   "title": "OpenAI Just Dropped Voice Control That Runs Your Computer",
+   "track": "ai",
+   "arm": "myth",
+   "breaking": true
   }
  ],
  "long_links": [
@@ -167,5 +176,6 @@
   "https://openai.com/index/introducing-gpt-6-3-astra",
   "https://openai.com/index/introducing-gpt-6-3-astra",
   "https://openai.com/index/introducing-gpt-6-3-astra"
- ]
+ ],
+ "last_brk_short": "2026-12-15T12:07:42.905509+00:00"
 }
