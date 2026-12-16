@@ -220,7 +220,7 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
     """Returns (list of validated plan scenes aligned to chunks, report dict)."""
     portrait = (not long) if portrait is None else portrait
     cs = chunks(words, total, long)
-    models = models or ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
     plans, report = {}, {"scenes": len(cs), "ai": 0, "rule_based": 0, "errors": []}
     prev = ""
     use_ai = bool(os.getenv("GEMINI_API_KEY")) and os.getenv("DIRECTOR", "ai") != "rules"
