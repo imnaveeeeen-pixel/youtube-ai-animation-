@@ -1006,9 +1006,10 @@ def main():
             return print("Not a roundup day for this channel.")
     else:
         done = f"{today}:{SLOT}"
-    if done in history["dates"] or (done == f"{today}:am" and today in history["dates"]):  # plain date = older format
+    DRY = bool(os.getenv("DRY_RUN"))  # make the video and cover but upload nothing: the owner schedules it by hand
+    if not DRY and (done in history["dates"] or (done == f"{today}:am" and today in history["dates"])):  # plain date = older format
         return print("Already uploaded for this slot.")
-    if TRACK == "ai" and not MODE and FORMAT != "long":
+    if TRACK == "ai" and not MODE and FORMAT != "long" and not DRY:
         last_b = history.get("last_brk_short")  # a breakout Short just went out: it takes this slot's place
         if last_b and (datetime.now(timezone.utc) - datetime.fromisoformat(last_b)).total_seconds() < 4 * 3600:
             history["dates"].append(done)
@@ -1108,6 +1109,21 @@ def main():
         else:
             print("No Telugu font installed: captions would show empty boxes")
     video = render(script, audio, words)
+    if DRY:
+        import shutil
+        tag = os.getenv("DRY_TAG") or datetime.now(timezone.utc).strftime("%H%M%S")
+        dest = Path("ready"); dest.mkdir(exist_ok=True)
+        shutil.copy(video, dest / f"{tag}.mp4")
+        if thumb:
+            shutil.copy(thumb, dest / f"{tag}_cover.jpg")
+        clean = lambda t: t.replace("<", "").replace(">", "")
+        (dest / f"{tag}.txt").write_text(
+            "TITLE:\n" + clean(script["title"])[:90] + "\n\nDESCRIPTION:\n" + clean(describe(script, name, marks)) +
+            "\n\nTAGS:\n" + ", ".join(video_keywords(script)) + "\n\nSuggested go-live: 12:00 PM or 7:00 PM New York time\n"
+            "Tick: Altered or synthetic content = Yes. Audience: not made for kids.\n")
+        history[key] = (history.get(key, []) + used)[-300:]  # so the next Short picks a different story
+        save_history(history)
+        return print("DRY RUN done:", tag)
     video_id = upload(video, script, name, marks, thumb)
     if FORMAT == "short" and TRACK == "ai":
         import meta
