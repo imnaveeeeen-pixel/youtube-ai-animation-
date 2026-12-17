@@ -18,7 +18,8 @@
   "2026-12-14:pm",
   "2026-12-15:brk-short1",
   "2026-12-15:am",
-  "2026-12-17:am"
+  "2026-12-17:am",
+  "2026-12-17:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -39,7 +40,8 @@
   "https://www.theverge.com/tech/1057449/adobe-photoshop-lightroom-disable-generative-ai",
   "https://www.theverge.com/policy/1057620/google-search-ai-schools-ftc",
   "https://techcrunch.com/2026/12/16/former-ai-researchers-allege-openai-and-anthropic-bent-safety-standards-to-stay-competitive/",
-  "https://www.theverge.com/ai-artificial-intelligence/1057364/states-sue-ai-companies-over-ai-ultrahazardous-activity"
+  "https://www.theverge.com/ai-artificial-intelligence/1057364/states-sue-ai-companies-over-ai-ultrahazardous-activity",
+  "https://www.theverge.com/report/1057810/ai-agents-liability-banking-shopping-law"
  ],
  "videos": [
   {
@@ -157,6 +159,12 @@
   {
    "id": "6WEYG0rWQaw",
    "title": "Google Just Let Schools Opt Out of AI Search Summaries",
+   "track": "ai",
+   "arm": "myth"
+  },
+  {
+   "id": "n9IRGua63Lw",
+   "title": "Citibank Warns You\u2019ll Lose Your Money If AI Agents Make a Mistake",
    "track": "ai",
    "arm": "myth"
   }
