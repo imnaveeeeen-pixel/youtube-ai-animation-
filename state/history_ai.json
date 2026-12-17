@@ -17,7 +17,8 @@
   "2026-12-14:am",
   "2026-12-14:pm",
   "2026-12-15:brk-short1",
-  "2026-12-15:am"
+  "2026-12-15:am",
+  "2026-12-17:am"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -35,7 +36,8 @@
   "https://techcrunch.com/2026/12/14/openais-skydive-offers-high-speed-voice-controlled-computer-use/",
   "https://techcrunch.com/2026/12/16/adobe-will-let-photoshop-and-lightroom-users-turn-off-generative-ai/",
   "https://arstechnica.com/tech-policy/2026/12/google-will-pay-1b-ftc-settlement-let-kids-opt-out-of-ai-in-schools/",
-  "https://www.theverge.com/tech/1057449/adobe-photoshop-lightroom-disable-generative-ai"
+  "https://www.theverge.com/tech/1057449/adobe-photoshop-lightroom-disable-generative-ai",
+  "https://www.theverge.com/policy/1057620/google-search-ai-schools-ftc"
  ],
  "videos": [
   {
@@ -149,6 +151,12 @@
    "track": "ai",
    "arm": "myth",
    "breaking": true
+  },
+  {
+   "id": "6WEYG0rWQaw",
+   "title": "Google Just Let Schools Opt Out of AI Search Summaries",
+   "track": "ai",
+   "arm": "myth"
   }
  ],
  "long_links": [
