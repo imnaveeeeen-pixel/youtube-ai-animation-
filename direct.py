@@ -40,6 +40,7 @@ RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narra
 - Show the story, not a generic backdrop: the people, company names (as signs), numbers (as number screens), actions (arrows, icons) that these words describe. Reveal things one by one with increasing "at" values in time with the words.
 - Vary backdrop, host pose/face, camera move and composition from scene to scene; never repeat the previous scene's layout. The host's face should match the emotion of the words (shock, worry, smile...).
 - Keep text on screen SHORT (1-4 words, ALL CAPS) and spelled exactly right; do not invent facts or numbers that are not in the narration.
+- SHORTS: scene 0 must open on the surprise at once: big text_card of the shocking 1-3 words (ALL CAPS) with the host reacting, no setup. Change something on screen in every scene (camera push or zoom, new icon, number counting up). Use a different camera move from the previous scene. The last scene echoes the first scene's look so the video loops.
 - Keep the picture readable: leave room, do not stack things on top of each other. 3 to 7 elements per scene is ideal."""
 
 
@@ -63,7 +64,7 @@ def _gemini(prompt, models):
 # ---------------- narration -> chunks ----------------
 def chunks(words, total, long):
     """Split the timed words into picture-sized pieces: a sentence or a clause, ~2.5-4 s in a Short, longer in a long video."""
-    lo, hi = (8, 18) if long else (3, 9)
+    lo, hi = (8, 18) if long else (3, 7)  # Shorts: a new picture every ~2 seconds
     out, cur = [], []
     for i, (_, w) in enumerate(words):
         cur.append(i)

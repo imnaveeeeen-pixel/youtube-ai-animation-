@@ -427,9 +427,9 @@ do not copy sentences; no invented numbers, no fear-mongering, no promise the vi
 does not keep. American English.
 Write like an upbeat friend talking to one person: use "you", contractions, vivid verbs.
 WHAT WORKS ON OUR CHANNEL (from our analytics): (1) a person in conflict with a company (quits, sues, warns, leaks) and (2) "you can now do X" launches of a feature a viewer can use; viewers are working adults, so stress what it means for their job, phone, money or privacy; name the product or company in the title so search finds it. Most viewers swipe away in the first two seconds: hook must open with the surprise or a question, never with a company name or a setup.
-hook: at most 11 words, concrete, spoken first. body: 55-70 words (count them, never fewer than 50), short sentences:
-what happened, why it matters to the viewer. closer: at most 20 words, in this order: ask for the viewer's opinion on ONE
-specific question from this story ("Smart move or scary?"), tell them to comment it, then ask them to like and subscribe for daily AI news.
+SHORT AND FAST: the whole Short must run about 25 seconds, so the total is about 65 words. hook: at most 9 words, concrete, spoken first; it must open a question or a surprise that is only answered at the very end. body: 38-48 words (count them, never fewer than 35), very short sentences, no filler:
+what happened, why it matters to the viewer. closer: at most 13 words: first the payoff that answers the hook (a last twist), then ask for the viewer's opinion in ONE
+specific question ("Smart move or scary?"), tell them to comment it, and like and subscribe. The last words should flow back into the hook so the Short loops.
 MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
 thumb_main: the ONE thing this is about, 1-3 words, printed huge on the cover (a company, product or person, or a striking claim); thumb_sub: 2-4 words on why it matters.
 Return JSON: {{"title": "under 70 chars", "thumb_main": "", "thumb_sub": "", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
