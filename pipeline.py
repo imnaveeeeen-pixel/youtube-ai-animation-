@@ -805,7 +805,12 @@ def render(script, audio, words):
         words = even_timings(" ".join(script[k] for k in ("hook", "body", "closer")), total)
     samples, rate = sf.read(str(audio), dtype="float32")
     mixed = OUT / "mixed.wav"
-    sf.write(str(mixed), visuals.add_whooshes(samples, rate, visuals.scene_starts(script, words)[1:]), rate)
+    try:  # a whoosh on every picture change, so the sound follows the new fast pacing
+        import direct
+        cuts = [c["start"] for c in direct.chunks(words, total, False)][1:]
+    except Exception:
+        cuts = visuals.scene_starts(script, words)[1:]
+    sf.write(str(mixed), visuals.add_whooshes(samples, rate, cuts), rate)
     final = OUT / "final.mp4"
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",

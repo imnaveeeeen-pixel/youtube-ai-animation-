@@ -373,7 +373,23 @@ def add_whooshes(samples, rate, times):
         a = max(int((t - TRANSITION / 2) * rate), 0)
         end = min(a + n, len(out))
         out[a:end] += whoosh[:end - a]
-    return np.clip(out + music_bed(len(out), rate), -1, 1)
+    return np.clip(out + music_bed(len(out), rate) + pulse(len(out), rate), -1, 1)
+
+
+def pulse(n, rate, bpm=104):
+    """A very soft low beat under the voice plus an opening hit, generated here (no copyright). Keeps energy up without hiding words."""
+    out = np.zeros(n, dtype=np.float32)
+    step = int(rate * 60 / bpm)
+    k = int(rate * 0.22)
+    x = np.arange(k) / rate
+    thump = (np.sin(2 * math.pi * (70 - 35 * x / 0.22) * x) * np.exp(-x * 16)).astype(np.float32) * 0.07
+    for i, a in enumerate(range(0, n, step)):
+        b = min(a + k, n)
+        out[a:b] += thump[:b - a] * (1.0 if i % 4 == 0 else 0.6)
+    hit = int(rate * 0.5)
+    h = (np.random.default_rng(2).standard_normal(hit) * np.exp(-np.arange(hit) / rate * 7)).astype(np.float32) * 0.12
+    out[:min(hit, n)] += h[:min(hit, n)]
+    return out
 
 
 def music_bed(n, rate):
@@ -390,7 +406,7 @@ def music_bed(n, rate):
         env = np.clip(np.minimum(x / 2.5, (seg + 1 - x) / 2.5), 0, 1)
         bed[a:b] += env * sum(np.sin(2 * math.pi * f * x) + 0.4 * np.sin(2 * math.pi * 2 * f * x + 1) for f in chord)
     bed *= 0.6 + 0.4 * np.sin(2 * math.pi * 0.11 * t)
-    return (bed / (np.abs(bed).max() + 1e-9) * 0.05).astype(np.float32)
+    return (bed / (np.abs(bed).max() + 1e-9) * 0.07).astype(np.float32)
 
 
 def frames(script, words, levels, total):
