@@ -1,0 +1,37 @@
+[
+  {
+    "id": "prompts",
+    "title": "50 AI Prompts for Work",
+    "price": 7,
+    "blurb": "50 ready-to-use prompts for emails, meetings, reports, learning and your career, with tips to get better answers.",
+    "url": ""
+  },
+  {
+    "id": "tools",
+    "title": "Free AI Tools Cheat Sheet",
+    "price": 5,
+    "blurb": "A one-stop guide to which AI tool fits which job (writing, research, images, audio, study) with starter prompts.",
+    "url": ""
+  },
+  {
+    "id": "jobkit",
+    "title": "AI Job Hunt Kit",
+    "price": 8,
+    "blurb": "A step-by-step workflow with prompts and checklists for a stronger resume, cover letter, LinkedIn page and interview answers.",
+    "url": ""
+  },
+  {
+    "id": "safety",
+    "title": "AI Privacy and Scam Safety Checklist",
+    "price": 5,
+    "blurb": "Simple checklists for what never to paste into AI chats, privacy settings to check, and how to spot voice-clone and deepfake scams.",
+    "url": ""
+  },
+  {
+    "id": "smallbiz",
+    "title": "Small Business AI Starter Pack",
+    "price": 8,
+    "blurb": "20 prompts for marketing, customer replies and planning, plus a 30-minute weekly AI routine for small business owners.",
+    "url": ""
+  }
+]

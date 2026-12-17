@@ -870,8 +870,22 @@ def stamp(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
+def side_products():
+    """Optional side shop: only products whose link the owner has filled in products/products.json are mentioned."""
+    try:
+        items = json.loads((Path(__file__).parent / "products" / "products.json").read_text())
+    except Exception:
+        return ""
+    live = [x for x in items if str(x.get("url", "")).startswith("https://")]
+    if not live:
+        return ""
+    lines = ["", "Side project, totally optional: digital guides made by the channel"]
+    lines += [f"{x['title']} (${x['price']}): {x['blurb']} {x['url']}" for x in live]
+    return "\n".join(lines) + "\n"
+
+
 def describe(script, source_name, marks):
-    """Plain text only: no links anywhere in the description."""
+    """Plain text. Links appear only in the optional side-products block of AI Shorts."""
     if script.get("segs"):
         lines = [script["segs"][0]["text"], "", "In this video:"]
         for seg, at in zip(script["segs"], marks):
@@ -894,7 +908,7 @@ def describe(script, source_name, marks):
     text += "Voice and visuals are made with AI and automation."
     if script.get("credits"):
         text += "\nStock photos: " + " and ".join(script["credits"]) + "."
-    return text + ("\nEducation only, not financial advice.\n" if TRACK in ("markets", "india") else "\n") + NICHE["tags"] + " #Shorts"
+    return text + ("\nEducation only, not financial advice.\n" if TRACK in ("markets", "india") else "\n") + (side_products() + "\n" if TRACK == "ai" else "") + NICHE["tags"] + " #Shorts"
 
 
 def video_keywords(script):
