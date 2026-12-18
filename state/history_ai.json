@@ -20,7 +20,8 @@
   "2026-12-15:am",
   "2026-12-17:am",
   "2026-12-17:pm",
-  "2026-12-17:brk-short1"
+  "2026-12-17:brk-short1",
+  "2026-12-18:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -43,7 +44,8 @@
   "https://techcrunch.com/2026/12/16/former-ai-researchers-allege-openai-and-anthropic-bent-safety-standards-to-stay-competitive/",
   "https://www.theverge.com/ai-artificial-intelligence/1057364/states-sue-ai-companies-over-ai-ultrahazardous-activity",
   "https://www.theverge.com/report/1057810/ai-agents-liability-banking-shopping-law",
-  "https://techcrunch.com/2026/12/17/lutnick-says-he-will-require-tech-to-brick-chips-and-gpus-smuggled-into-china/"
+  "https://techcrunch.com/2026/12/17/lutnick-says-he-will-require-tech-to-brick-chips-and-gpus-smuggled-into-china/",
+  "https://www.theverge.com/ai-artificial-intelligence/1058774/meta-ai-data-center-baaja-permitting-law"
  ],
  "videos": [
   {
@@ -176,6 +178,12 @@
    "track": "ai",
    "arm": "shock",
    "breaking": true
+  },
+  {
+   "id": "JSYHnlWshSg",
+   "title": "Will Meta\u2019s New AI Data Center SPIKE Your Power Bill?",
+   "track": "ai",
+   "arm": "myth"
   }
  ],
  "long_links": [
