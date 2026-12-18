@@ -21,7 +21,8 @@
   "2026-12-17:am",
   "2026-12-17:pm",
   "2026-12-17:brk-short1",
-  "2026-12-18:pm"
+  "2026-12-18:pm",
+  "2026-12-18:evergreen"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -184,6 +185,20 @@
    "title": "Will Meta\u2019s New AI Data Center SPIKE Your Power Bill?",
    "track": "ai",
    "arm": "myth"
+  },
+  {
+   "id": "eQf9IY5ZERE",
+   "title": "ChatGPT vs Gemini vs Claude: Which AI Should You Use?",
+   "track": "long",
+   "arm": "stakes",
+   "topics": [
+    "ChatGPT Brings Real-Time Video to Your Screen",
+    "Google Gemini Focuses on Frontier Cyber Defense",
+    "Anthropic Claude Tackles Complex Biology Research",
+    "Mistral Releases Lightweight Models to Rival Giants",
+    "NVIDIA Equips Researchers with Open Models",
+    "OpenAI Measures Human Oversight in AI Research"
+   ]
   }
  ],
  "long_links": [
@@ -200,7 +215,8 @@
   "https://blog.google/products-and-platforms/products/search/search-live-visual-responses-gemini-4-live/"
  ],
  "evergreen_used": [
-  "Will AI take your job?"
+  "Will AI take your job?",
+  "ChatGPT vs Gemini vs Claude: which AI should you use?"
  ],
  "evergreen_links": [
   "https://www.technologyreview.com/2026/12/01/1148091/raising-the-stakes-for-enterprise-networks-with-ai-modernization/",
@@ -208,7 +224,13 @@
   "https://blogs.nvidia.com/blog/gtc-washington-dc-2026-rory-kelleher-healthcare/",
   "https://openai.com/index/how-much-water-and-electricity-does-ai-use",
   "https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/",
-  "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations"
+  "https://www.theverge.com/ai-artificial-intelligence/1053443/openai-chatgpt-violent-conversations",
+  "https://openai.com/index/introducing-gpt-live-1-2",
+  "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/",
+  "https://www.theverge.com/ai-artificial-intelligence/1059029/anthropic-claude-conjectures-biology-hypotheses",
+  "https://techcrunch.com/2026/12/17/mistral-takes-aim-at-chinas-open-ai-dominance-with-two-new-models/",
+  "https://blogs.nvidia.com/blog/neurips-open-models-research/",
+  "https://openai.com/index/human-oversight-of-ai-research"
  ],
  "last_brk_long": "2026-12-11T20:13:00.006361+00:00",
  "breaking_long_links": [
