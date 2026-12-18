@@ -1,8 +1,6 @@
 name: ai-breaking
 on:
-  schedule:
-    - cron: "7 * * * *"
-    - cron: "37 * * * *"   # second chance each hour: GitHub often skips scheduled runs   # every hour: a cheap check first, the heavy work only when a story is breaking out
+  # breakout checks paused: the channel focuses on 2 daily Shorts and 1 evergreen video a week. Run by hand if wanted.
   workflow_dispatch:
 permissions:
   contents: write

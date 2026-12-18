@@ -1,8 +1,6 @@
 name: ai-long
 on:
-  schedule:
-    - cron: "0 16 * * 5"   # the one long video a week: Friday roundup (publishes 2 PM New York)
-    - cron: "30 17 * * 5"  # backup
+  # schedule paused: the weekly long video is now the evergreen explainer (ai-evergreen.yml). Run by hand for a news roundup.
   workflow_dispatch:
 permissions:
   contents: write
