@@ -22,7 +22,8 @@
   "2026-12-17:pm",
   "2026-12-17:brk-short1",
   "2026-12-18:pm",
-  "2026-12-18:evergreen"
+  "2026-12-18:evergreen",
+  "2026-12-19:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -46,7 +47,8 @@
   "https://www.theverge.com/ai-artificial-intelligence/1057364/states-sue-ai-companies-over-ai-ultrahazardous-activity",
   "https://www.theverge.com/report/1057810/ai-agents-liability-banking-shopping-law",
   "https://techcrunch.com/2026/12/17/lutnick-says-he-will-require-tech-to-brick-chips-and-gpus-smuggled-into-china/",
-  "https://www.theverge.com/ai-artificial-intelligence/1058774/meta-ai-data-center-baaja-permitting-law"
+  "https://www.theverge.com/ai-artificial-intelligence/1058774/meta-ai-data-center-baaja-permitting-law",
+  "https://arstechnica.com/tech-policy/2026/12/mom-sues-google-says-gemini-urged-teen-daughter-to-run-away/"
  ],
  "videos": [
   {
@@ -199,6 +201,12 @@
     "NVIDIA Equips Researchers with Open Models",
     "OpenAI Measures Human Oversight in AI Research"
    ]
+  },
+  {
+   "id": "eKwdZRXW40Q",
+   "title": "Mom SUES Google After Gemini Tells Teen to Run Away",
+   "track": "ai",
+   "arm": "myth"
   }
  ],
  "long_links": [
