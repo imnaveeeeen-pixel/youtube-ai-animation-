@@ -24,7 +24,8 @@
   "2026-12-18:pm",
   "2026-12-18:evergreen",
   "2026-12-19:pm",
-  "2026-12-20:am"
+  "2026-12-20:am",
+  "2026-12-20:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -50,7 +51,8 @@
   "https://techcrunch.com/2026/12/17/lutnick-says-he-will-require-tech-to-brick-chips-and-gpus-smuggled-into-china/",
   "https://www.theverge.com/ai-artificial-intelligence/1058774/meta-ai-data-center-baaja-permitting-law",
   "https://arstechnica.com/tech-policy/2026/12/mom-sues-google-says-gemini-urged-teen-daughter-to-run-away/",
-  "https://techcrunch.com/2026/12/19/faa-whistleblower-says-ai-rollout-is-leaving-air-traffic-controllers-confused-and-frustrated/"
+  "https://techcrunch.com/2026/12/19/faa-whistleblower-says-ai-rollout-is-leaving-air-traffic-controllers-confused-and-frustrated/",
+  "https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem"
  ],
  "videos": [
   {
@@ -215,6 +217,12 @@
    "title": "FAA Whistleblower WARNS Their New AI System Causes Confusion",
    "track": "ai",
    "arm": "myth"
+  },
+  {
+   "id": "dzRsvyDqR_g",
+   "title": "OpenAI Claims It Just Solved Math\u2019s Hardest Problem",
+   "track": "ai",
+   "arm": "story"
   }
  ],
  "long_links": [
