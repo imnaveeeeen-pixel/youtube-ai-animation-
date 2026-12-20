@@ -587,6 +587,22 @@ def money_prompt():
             .replace("American English", "Simple, clear Indian English"))
 
 
+GOOGLE = re.compile(r"\b(google|gemini|android|pixel|deepmind|alphabet|waymo|chromebook|youtube)\b", re.I)
+
+
+def google_focus(items):
+    """Our Google stories got about 8x the views of the rest, so the noon Short leads with one whenever a fresh Google story exists."""
+    if TRACK != "ai" or FORMAT != "short" or MODE or SLOT != "am":
+        return ""
+    ids = [i for i, x in enumerate(items) if GOOGLE.search(x["title"] + " " + x["summary"])]
+    if not ids:
+        return ""
+    print("google focus: sources", ids)
+    return (f"\nTODAY'S FOCUS: for this Short choose a story about Google, Gemini, Android, Pixel, YouTube or DeepMind. Candidate sources: {ids}. "
+            "Prefer one with a person or a conflict (an engineer quits, a lawsuit, a leak, a warning) or a 'you can now do X' feature. "
+            "Only if none of them fits the rules, pick another source.")
+
+
 def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT: ' + x['buzz_note'] + ']' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
@@ -595,7 +611,7 @@ def write_script(items, trends, winners, past, model):
             else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
-                           past=past, sources=sources, question=QUESTION) + extra_rules()
+                           past=past, sources=sources, question=QUESTION) + extra_rules() + google_focus(items)
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},

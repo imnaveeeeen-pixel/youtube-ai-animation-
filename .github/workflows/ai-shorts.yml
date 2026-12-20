@@ -1,10 +1,16 @@
 name: ai-shorts
 on:
   schedule:
-    - cron: "0 15 * * *"    # 10 AM New York in winter (11 AM in summer): make the 12 PM Short, it goes public 1-2 hours later
-    - cron: "25 15 * * *"   # backup, skips if already done
-    - cron: "40 15 * * *"   # backup, skips if already done
-    - cron: "0 22 * * *"    # 5 PM New York in winter (6 PM in summer): make the 7 PM Short
+    # GitHub's free scheduler often skips or delays jobs, especially at the top of the hour, so there are many backups on odd minutes.
+    # Every run skips by itself if its slot is already done. The slot comes from the New York time of day (before 1 PM = the noon Short).
+    - cron: "17 11 * * *"   # noon Short, early try
+    - cron: "47 12 * * *"   # noon Short, backup
+    - cron: "13 14 * * *"   # noon Short, backup
+    - cron: "7 15 * * *"    # 10 AM New York in winter: noon Short, backup
+    - cron: "33 15 * * *"   # noon Short, last backup (a run after about 10:55 AM still gets a full hour to check)
+    - cron: "11 20 * * *"   # 7 PM Short, early try
+    - cron: "37 21 * * *"   # 7 PM Short, backup
+    - cron: "0 22 * * *"    # 5 PM New York in winter: 7 PM Short
     - cron: "25 22 * * *"   # backup, skips if already done
     - cron: "40 22 * * *"   # backup, skips if already done
   workflow_dispatch:
