@@ -42,6 +42,7 @@ for track, (am, pm, long_hour, days, offset) in TRACKS.items():
         text = text.replace("name: ai-" + kind, f"name: {track}-{kind}")
         text = text.replace("concurrency: ai-channel", f"concurrency: {track}-channel")
         text = text.replace("TRACK: ai", f"TRACK: {track}").replace("YT_REFRESH_TOKEN_AI", f"YT_REFRESH_TOKEN_{track.upper()}")
+        text = text.replace("GEMINI_API_KEY_AI ||", f"GEMINI_API_KEY_{track.upper()} ||")  # each channel has its own Gemini key (falls back to the shared one)
         text = text.replace("history_ai.json", f"history_{track}.json")
         if track == "india":  # Telugu captions need a Telugu font
             text = text.replace("fonts-dejavu-core", "fonts-dejavu-core fonts-noto-core")

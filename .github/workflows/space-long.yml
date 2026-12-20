@@ -1,8 +1,6 @@
 name: space-long
 on:
-  schedule:
-    - cron: "0 17 * * 2,4,6"   # roundup
-    - cron: "30 18 * * 2,4,6"   # backup
+  # schedule paused: the weekly long video is now the evergreen explainer (ai-evergreen.yml). Run by hand for a news roundup.
   workflow_dispatch:
 permissions:
   contents: write
@@ -45,7 +43,7 @@ jobs:
         env:
           TRACK: space
           FORMAT: long
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_SPACE || secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_SPACE }}

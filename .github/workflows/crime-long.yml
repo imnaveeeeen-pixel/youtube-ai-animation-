@@ -1,8 +1,6 @@
 name: crime-long
 on:
-  schedule:
-    - cron: "0 21 * * 3,5,0"   # roundup
-    - cron: "30 22 * * 3,5,0"   # backup
+  # schedule paused: the weekly long video is now the evergreen explainer (ai-evergreen.yml). Run by hand for a news roundup.
   workflow_dispatch:
 permissions:
   contents: write
@@ -45,7 +43,7 @@ jobs:
         env:
           TRACK: crime
           FORMAT: long
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_CRIME || secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_CRIME }}
