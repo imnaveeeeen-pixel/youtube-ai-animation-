@@ -566,11 +566,25 @@ def extra_rules():
     return text
 
 
+MONEY_SHORT_STYLE = ("SHORT AND FAST: the whole Short must run about 25 seconds, so the total is about 65 words. hook: at most 9 words, concrete, spoken first; "
+    "it must open a question or a surprise that is only answered at the very end. body: 38-48 words (count them, never fewer than 36): what happened, "
+    "one finance term explained in plain words if needed, why it matters to the viewer's money. closer: at most 13 words: first the payoff that answers the hook "
+    "(a last twist), then ask for the viewer's opinion in ONE specific question, tell them to comment it, and like and subscribe. The last words should flow back into the hook so the Short loops.")
+
+
 def money_prompt():
+    text = MARKETS_PROMPT
+    a, b = text.index("hook: at most 11 words"), text.index("MOOD is how")
+    text = text[:a] + MONEY_SHORT_STYLE + "\n" + text[b:]
     if TRACK == "markets":
-        return MARKETS_PROMPT
-    return (MARKETS_PROMPT.replace("US stock market or finance story\nto a beginner in the US", "Indian share market, economy or personal finance story\nto a beginner in India")
-            .replace("American English", "Simple, clear English for Indian viewers, rupees (₹) when the source uses them"))
+        return text
+    return (text.replace("US stock market or finance story\nto a beginner in the US", "Indian share market, economy or personal finance story\nto a beginner in India")
+            .replace("American English, friendly, use \"you\".",
+                     "Simple, clear Indian English, friendly, use \"you\". Write money in rupees (\u20b9) and use lakh and crore the way Indians say them, but only numbers that are in the source. "
+                     "Link it to everyday life in India (salary, EMI, FD, SIP, UPI, gold, petrol, rent, GST) when the source supports it. "
+                     "Winning pattern: a real RBI, SEBI, bank or government decision that changes what an ordinary person pays or earns, told as a story with one clear 'what it means for you'. "
+                     "No stock tips, no 'buy' or 'sell' language, no predictions: if you cannot say it without advice, pick another story.")
+            .replace("American English", "Simple, clear Indian English"))
 
 
 def write_script(items, trends, winners, past, model):

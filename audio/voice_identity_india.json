@@ -1,0 +1,17 @@
+{
+  "voice_id": "en-IN-PrabhatNeural",
+  "language": "en-IN",
+  "gender_presentation": "male",
+  "accent": "Indian English",
+  "speaking_style": "natural conversational explainer",
+  "pace": "moderate",
+  "consistency": "locked",
+  "provider": "edge_tts",
+  "settings": {
+    "rate": "-3%",
+    "pitch": "+0Hz"
+  },
+  "status": "approved_interim",
+  "allow_fallback": false,
+  "notes": "Chosen by the channel owner on 2026-12-20 for the India money channel (Rupee Simplified): Microsoft en-IN-PrabhatNeural. Not listened to by the developer: edge-tts does not run from the dev sandbox. Change voice_id here to switch (e.g. en-IN-NeerjaNeural is female, so it would need the gender check relaxed)."
+}

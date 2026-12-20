@@ -3,9 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       count: {description: "How many Shorts to make (1-4)", default: "2"}
+      track: {description: "Which channel: ai or india", default: "ai"}
 permissions:
   contents: write
-concurrency: ai-channel
+concurrency: ${{ inputs.track || 'ai' }}-channel
 jobs:
   make:
     runs-on: ubuntu-latest
@@ -28,10 +29,10 @@ jobs:
           done
       - name: Make the Shorts (nothing is uploaded)
         env:
-          TRACK: ai
+          TRACK: ${{ inputs.track || 'ai' }}
           FORMAT: short
           DRY_RUN: "1"
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ inputs.track == 'india' && (secrets.GEMINI_API_KEY_INDIA || secrets.GEMINI_API_KEY) || (secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY) }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -43,7 +44,7 @@ jobs:
       - name: Save used stories
         run: |
           git config user.name bot; git config user.email bot@users.noreply.github.com
-          git add state/history_ai.json; git diff --cached --quiet || { git commit -qm "dry-run stories used"; git pull --rebase -q && git push -q; }
+          git add state/history_${{ inputs.track || 'ai' }}.json; git diff --cached --quiet || { git commit -qm "dry-run stories used"; git pull --rebase -q && git push -q; }
       - name: Publish files to branch ready-shorts
         run: |
           mkdir -p /tmp/res; cp ready/* /tmp/res/
