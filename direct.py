@@ -351,7 +351,11 @@ def _attach_photos(plans, cs, title, context, models):
     on the side away from the host, drawn BEHIND the other elements. A failed search leaves the drawn scene as it was."""
     import stockscenes as K
     K.CACHE.mkdir(parents=True, exist_ok=True)
-    qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
+    qs = {}
+    for _try in range(3):  # Gemini is often overloaded: retry before settling for weak word-picking queries
+        qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
+        if qs.get("_ok"):
+            break
     used, n_ok = set(), 0
     for i, sc in enumerate(plans):
         els = sc["elements"]
@@ -361,6 +365,9 @@ def _attach_photos(plans, cs, title, context, models):
             hx = float(host.get("x", 0.5)) if host else 0.5
             mine = [{"type": "photo", "x": 0.70 if hx < 0.5 else 0.30, "y": 0.33, "w": 250, "h": 330, "tilt": (-3, 3)[i % 2], "at": 0.0}]
             els.insert(0, mine[0])
+        if not any(x.get("type") == "person" and x.get("speaker") for x in els):  # the host is in every scene, on the side away from the photo
+            px = float(mine[0].get("x", 0.7))
+            els.append({"type": "person", "who": "host", "x": 0.27 if px > 0.5 else 0.74, "y": 0.99, "scale": 0.93, "speaker": True, "pose": "explain", "face": "smile", "at": 0.0})
         e = mine[0]
         for q in [str(e.get("q", ""))[:50]] + qs.get(i, []):
             if q.strip():

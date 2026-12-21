@@ -53,6 +53,7 @@ def queries(gs, title, context, gemini, models):
                 got[int(s["i"])] = q
     except Exception as e:
         print("stock queries failed:", type(e).__name__, str(e)[:100])
+    got["_ok"] = len(got) >= len(gs) * 0.8
     for g in gs:  # fallback: the longest words of the line
         if g["i"] not in got:
             ws = sorted(set(re.findall(r"[A-Za-z]{4,}", g["text"])), key=len, reverse=True)[:3]
