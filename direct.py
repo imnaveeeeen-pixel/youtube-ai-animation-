@@ -322,6 +322,8 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
 # ---------------- drawing ----------------
 def frames(words, levels, total, W, H, fps, title="", context="", trend_note="", long=False, models=None):
     """Plan every scene, then return a generator of PIL frames. Planning happens now so a failure can be handled by the caller."""
+    if os.getenv("DIRECTOR_MODE") == "stock" and H > W:
+        return _stock_frames(words, levels, total, W, H, fps, title, context, models)
     plans, cs, report = plan_scenes(words, total, long, title, context, trend_note or TREND_NOTE, models, portrait=H > W)
     LAST_REPORT.update(report)
     for n, sc in enumerate(plans):  # last line of defence: a scene that cannot be drawn is replaced by one drawn from its own words
@@ -339,6 +341,30 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
     for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
         r.stage(0.0)
     return _gen(rends, cs, words, levels, total, W, H, fps), report
+
+
+def _stock_frames(words, levels, total, W, H, fps, title, context, models):
+    import stockscenes as K
+    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    gs = K.group(chunks(words, total, False))
+    qs = K.queries(gs, title, context, _gemini, models)
+    got = K.photos(gs, qs)
+    rends, report = [], {"scenes": len(gs), "photo": 0, "fallback": 0, "queries": []}
+    for g in gs:
+        if g["i"] in got:
+            rends.append(K.PhotoRenderer(got[g["i"]][0], W, H, g["i"]))
+            report["photo"] += 1
+            report["queries"].append(f'{g["text"][:40]} -> {got[g["i"]][1]}')
+        else:
+            sc = D.validate_scene(rule_scene(g, g["i"], True))
+            sc["narration"] = g["text"]
+            rends.append(D.SceneRenderer(sc, W, H))
+            report["fallback"] += 1
+    LAST_REPORT.update(report)
+    print(f"STOCK: {report['photo']} of {report['scenes']} scenes use a real photo, {report['fallback']} fell back to drawings")
+    for q in report["queries"]:
+        print("  ", q)
+    return _gen(rends, gs, words, levels, total, W, H, fps), report
 
 
 def _gen(rends, cs, words, levels, total, W, H, fps):
