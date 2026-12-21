@@ -45,14 +45,22 @@ def queries(gs, title, context, gemini, models):
         f"VIDEO TITLE: {title}\nSTORY: {context[:600]}\nLINES:\n{lines}\n"
         'Return JSON only: {"scenes":[{"i":0,"q":["...","...","..."]}]} one per line.')
     got = {}
-    try:
-        data = gemini(prompt, models)
-        for s in (data.get("scenes") if isinstance(data, dict) else data) or []:
-            q = [str(x)[:50] for x in s.get("q", []) if isinstance(x, str) and x.strip()]
-            if q:
-                got[int(s["i"])] = q
-    except Exception as e:
-        print("stock queries failed:", type(e).__name__, str(e)[:100])
+    import time
+    for attempt in range(4):  # 429 / 503 from Gemini are common: wait and ask again before giving up
+        try:
+            data = gemini(prompt, models)
+            rows = data.get("scenes") if isinstance(data, dict) else data
+            for sc in rows or []:
+                if not isinstance(sc, dict):
+                    continue
+                q = [str(x)[:50] for x in (sc.get("q") or []) if isinstance(x, str) and x.strip()]
+                if q:
+                    got[int(sc["i"])] = q
+            if len(got) >= len(gs) * 0.8:
+                break
+        except Exception as e:
+            print("stock queries failed:", type(e).__name__, str(e)[:100])
+        time.sleep(25 * (attempt + 1))
     got["_ok"] = len(got) >= len(gs) * 0.8
     for g in gs:  # fallback: the longest words of the line
         if g["i"] not in got:

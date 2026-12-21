@@ -352,7 +352,7 @@ def _attach_photos(plans, cs, title, context, models):
     import stockscenes as K
     K.CACHE.mkdir(parents=True, exist_ok=True)
     qs = {}
-    for _try in range(3):  # Gemini is often overloaded: retry before settling for weak word-picking queries
+    for _try in range(1):  # Gemini is often overloaded: retry before settling for weak word-picking queries
         qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
         if qs.get("_ok"):
             break
