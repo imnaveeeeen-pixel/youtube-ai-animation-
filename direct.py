@@ -347,26 +347,31 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
 
 
 def _attach_photos(plans, cs, title, context, models):
-    """Every drawn scene may carry a real photo element; fetch what each asked for (Pexels/Pixabay) and keep the scene drawable when a search finds nothing."""
+    """Pin a real photo into every drawn scene, chosen by what the narration says (Pexels/Pixabay). The director may place its own; every other scene gets one
+    on the side away from the host, drawn BEHIND the other elements. A failed search leaves the drawn scene as it was."""
     import stockscenes as K
     K.CACHE.mkdir(parents=True, exist_ok=True)
-    used, n_ok, n_all = set(), 0, 0
+    qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
+    used, n_ok = set(), 0
     for i, sc in enumerate(plans):
-        for e in [e for e in sc["elements"] if e.get("type") == "photo"]:
-            n_all += 1
-            qs = [str(e.get("q", ""))[:50]]
-            ws = sorted(set(re.findall(r"[A-Za-z]{4,}", cs[i]["text"])), key=len, reverse=True)[:2]
-            qs += [" ".join(ws)] if ws else []
-            for q in [q for q in qs if q.strip()]:
+        els = sc["elements"]
+        mine = [e for e in els if e.get("type") == "photo"]
+        if not mine:
+            host = next((e for e in els if e.get("type") == "person" and e.get("speaker")), None)
+            hx = float(host.get("x", 0.5)) if host else 0.5
+            mine = [{"type": "photo", "x": 0.70 if hx < 0.5 else 0.30, "y": 0.33, "w": 250, "h": 330, "tilt": (-3, 3)[i % 2], "at": 0.0}]
+            els.insert(0, mine[0])
+        e = mine[0]
+        for q in [str(e.get("q", ""))[:50]] + qs.get(i, []):
+            if q.strip():
                 p = K.fetch(q, used, K.CACHE / f"d{i}.jpg")
                 if p:
                     e["path"], e["found"] = p, q
                     n_ok += 1
+                    print("  photo", i, cs[i]["text"][:36], "->", q)
                     break
-        sc["elements"] = [e for e in sc["elements"] if e.get("type") != "photo" or e.get("path")]
-        if not sc["elements"]:
-            sc["elements"] = [{"type": "person", "who": "host", "x": 0.5, "y": 0.99, "scale": 0.93, "speaker": True}]
-    print(f"PHOTOS: {n_ok} of {n_all} photo elements found a picture")
+        sc["elements"] = [x for x in els if x.get("type") != "photo" or x.get("path")] or els
+    print(f"PHOTOS: {n_ok} of {len(plans)} scenes got a photo")
 
 
 def _stock_frames(words, levels, total, W, H, fps, title, context, models):
