@@ -32,6 +32,7 @@ Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or r
  arrow    {x, y, tx, ty, color}   |  link {x, y, tx, ty}
  crowd    {x, y, count, face, scale}  |  desk {x, y, w}  |  rack {x, y, scale}  |  coins {x, y, scale}  |  skyline {x, y, scale}
  quote    {x, y, w, size, text, tx, ty}  a speech bubble pointing at (tx, ty)
+ photo    {x, y, w, h, tilt, q:"2-4 word stock-photo search"}  a REAL PHOTO taped into the scene (x,y = centre). Use it in most scenes for the real thing the words talk about (a place, object, situation), literal and concrete, never a famous person, brand or text. In a Short: w 250-300, h 320-380 at x 0.5-0.75 / y 0.32-0.42, beside the host, tilt -4..4. In wide: w 380, h 280.
  bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}"""
 
 RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narration chunk, design the picture a great animator would draw for exactly those words.
@@ -337,10 +338,35 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
             report["rule_based"] += 1
     if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
         raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
+    if os.getenv("DIRECTOR_PHOTOS", "1") == "1":
+        _attach_photos(plans, cs, title, context, models)
     rends = [D.SceneRenderer(sc, W, H) for sc in plans]
     for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
         r.stage(0.0)
     return _gen(rends, cs, words, levels, total, W, H, fps), report
+
+
+def _attach_photos(plans, cs, title, context, models):
+    """Every drawn scene may carry a real photo element; fetch what each asked for (Pexels/Pixabay) and keep the scene drawable when a search finds nothing."""
+    import stockscenes as K
+    K.CACHE.mkdir(parents=True, exist_ok=True)
+    used, n_ok, n_all = set(), 0, 0
+    for i, sc in enumerate(plans):
+        for e in [e for e in sc["elements"] if e.get("type") == "photo"]:
+            n_all += 1
+            qs = [str(e.get("q", ""))[:50]]
+            ws = sorted(set(re.findall(r"[A-Za-z]{4,}", cs[i]["text"])), key=len, reverse=True)[:2]
+            qs += [" ".join(ws)] if ws else []
+            for q in [q for q in qs if q.strip()]:
+                p = K.fetch(q, used, K.CACHE / f"d{i}.jpg")
+                if p:
+                    e["path"], e["found"] = p, q
+                    n_ok += 1
+                    break
+        sc["elements"] = [e for e in sc["elements"] if e.get("type") != "photo" or e.get("path")]
+        if not sc["elements"]:
+            sc["elements"] = [{"type": "person", "who": "host", "x": 0.5, "y": 0.99, "scale": 0.93, "speaker": True}]
+    print(f"PHOTOS: {n_ok} of {n_all} photo elements found a picture")
 
 
 def _stock_frames(words, levels, total, W, H, fps, title, context, models):
