@@ -63,8 +63,9 @@ def queries(gs, title, context, gemini, models):
 def fetch(query, used, dest):
     import requests
     pexels, pixabay = os.getenv("PEXELS_API_KEY"), os.getenv("PIXABAY_API_KEY")
+    pixabay = pixabay or pexels  # the owner stored his Pixabay key in the PEXELS secret: try it on Pixabay too
     found = []
-    if pexels:
+    if pexels and not os.getenv("PEXELS_REJECTED"):
         try:
             r = requests.get("https://api.pexels.com/v1/search", timeout=30, headers={"Authorization": pexels},
                              params={"query": query, "orientation": "portrait", "per_page": 12})
@@ -72,7 +73,10 @@ def fetch(query, used, dest):
             found = [("p%s" % x["id"], x["src"]["large2x"]) for x in r.json().get("photos", [])]
         except Exception as e:
             print("Pexels failed:", query, type(e).__name__)
+            if getattr(getattr(e, "response", None), "status_code", 0) == 401:
+                os.environ["PEXELS_REJECTED"] = "1"
     if not found and pixabay:
+        print("trying Pixabay:", query)
         try:
             r = requests.get("https://pixabay.com/api/", timeout=30, params={"key": pixabay, "q": query, "image_type": "photo", "safesearch": "true",
                                                                              "per_page": 12, "orientation": "vertical", "min_width": 900})
