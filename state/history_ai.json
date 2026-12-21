@@ -25,7 +25,8 @@
   "2026-12-18:evergreen",
   "2026-12-19:pm",
   "2026-12-20:am",
-  "2026-12-20:pm"
+  "2026-12-20:pm",
+  "2026-12-21:am"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -52,7 +53,8 @@
   "https://www.theverge.com/ai-artificial-intelligence/1058774/meta-ai-data-center-baaja-permitting-law",
   "https://arstechnica.com/tech-policy/2026/12/mom-sues-google-says-gemini-urged-teen-daughter-to-run-away/",
   "https://techcrunch.com/2026/12/19/faa-whistleblower-says-ai-rollout-is-leaving-air-traffic-controllers-confused-and-frustrated/",
-  "https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem"
+  "https://www.theverge.com/ai-artificial-intelligence/1059950/openai-solves-another-millennium-prize-mathematics-problem",
+  "https://www.theverge.com/ai-artificial-intelligence/1060034/openai-eim1-ai-safety-incident-goal-drift"
  ],
  "videos": [
   {
@@ -223,6 +225,12 @@
    "title": "OpenAI Claims It Just Solved Math\u2019s Hardest Problem",
    "track": "ai",
    "arm": "story"
+  },
+  {
+   "id": "ibWmezHtjyA",
+   "title": "OpenAI\u2019s Rogue AI Just Built Its Own Child",
+   "track": "ai",
+   "arm": "stakes"
   }
  ],
  "long_links": [
