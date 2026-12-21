@@ -27,7 +27,16 @@ jobs:
           for f in kokoro-v1.0.onnx voices-v1.0.bin; do
             [ -f models/$f ] || { curl -fsSL --retry 5 -o models/$f.part $B/$f && mv models/$f.part models/$f; }
           done
+      - name: Probe image generators (branch test only)
+        if: inputs.track == 'probe'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
+        run: |
+          python imgprobe.py
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add state/probe; git commit -qm "image probe samples"; git pull --rebase -q; git push -q
       - name: Make the Shorts (nothing is uploaded)
+        if: inputs.track != 'probe'
         env:
           TRACK: ${{ inputs.track || 'ai' }}
           FORMAT: short
@@ -42,10 +51,12 @@ jobs:
           done
           ls ready
       - name: Save used stories
+        if: inputs.track != 'probe'
         run: |
           git config user.name bot; git config user.email bot@users.noreply.github.com
           git add state/history_${{ inputs.track || 'ai' }}.json; git diff --cached --quiet || { git commit -qm "dry-run stories used"; git pull --rebase -q && git push -q; }
       - name: Publish files to branch ready-shorts
+        if: inputs.track != 'probe'
         run: |
           mkdir -p /tmp/res; cp ready/* /tmp/res/
           git checkout --orphan ready-shorts; git rm -rf . -q; git clean -fdxq; cp /tmp/res/* .; git add -A
