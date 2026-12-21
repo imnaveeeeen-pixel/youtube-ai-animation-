@@ -31,8 +31,11 @@ jobs:
         if: inputs.track == 'probe'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
-          python imgprobe.py
+          python stockprobe.py
+          python imgprobe.py || true
           git config user.name bot; git config user.email bot@users.noreply.github.com
           git add state/probe; git commit -qm "image probe samples"; git pull --rebase -q; git push -q
       - name: Make the Shorts (nothing is uploaded)
