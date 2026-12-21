@@ -19,7 +19,7 @@ def whoosh(rate, dur=0.28, seed=1, gain=0.18):
     # Time-varying simple lowpass feel by blending narrow & wide moving averages
     narrow = np.convolve(noise, np.ones(6, dtype=np.float32) / 6.0, mode="same")
     wide = np.convolve(noise, np.ones(24, dtype=np.float32) / 24.0, mode="same")
-    k = np.sin(np.linspace(0.0, math.pi, n, dtype=np.float32))
+    k = np.clip(np.sin(np.linspace(0.0, math.pi, n, dtype=np.float32)), 0.0, 1.0)
     sweep = narrow * k + wide * (1.0 - k)
     window = k ** 1.7
     out = sweep * window
@@ -169,4 +169,4 @@ def mix(samples, rate, cut_times=(), pop_times=(), ding_times=(), bed_gain=0.055
         duck = 1.0 - 0.38 * np.clip(smooth / (np.percentile(smooth, 90) + 1e-6), 0.0, 1.0)
         fx *= duck.astype(np.float32)
 
-    return np.clip(out + fx, -1.0, 1.0)
+    return np.clip(np.nan_to_num(out + fx, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
