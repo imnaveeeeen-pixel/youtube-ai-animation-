@@ -47,7 +47,7 @@ RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narra
 def _gemini(prompt, models):
     import requests
     last = None
-    for model in models:
+    for model, attempt in [(m, a) for m in models for a in (0, 1)]:
         try:
             r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                               headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
@@ -58,6 +58,9 @@ def _gemini(prompt, models):
         except Exception as e:
             last = e
             print("director model", model, "failed:", type(e).__name__, str(e)[:80])
+            if attempt == 0:
+                import time
+                time.sleep(4)
     raise RuntimeError(f"all director models failed: {last}")
 
 
@@ -217,6 +220,50 @@ def _prompt(batch, context, portrait, title, trend_note, prev):
             'Return JSON only: {"scenes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}, ...]} with one scene for every chunk above.')
 
 
+def audit_prompt(batch, got, portrait):
+    rows = []
+    for c in batch:
+        sc = got.get(c["i"])
+        if not sc:
+            continue
+        pic = []
+        for e in sc["elements"]:
+            bits = [e.get("type", "")] + [str(e[k]) for k in ("name", "kind", "who", "pose", "face", "text", "text2") if e.get(k)]
+            pic.append(" ".join(bits))
+        rows.append(f'{c["i"]}: NARRATION "{c["text"]}" | PICTURE: ' + "; ".join(pic))
+    return (f"{RULES}\n\n{TOOLBOX}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
+            "A scene PASSES only if a viewer with the sound off would understand the main person, object, number or action in the words from the picture alone. "
+            "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. "
+            'For every scene that does not pass, return a better full scene for the same chunk in the same JSON format. '
+            'Return JSON only: {"fixes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}]}; use {"fixes":[]} if all pass.\n\n' + "\n".join(rows))
+
+
+def audit_batch(batch, got, portrait, models, report):
+    """A second pass: does each picture really show what the narrator says? Weak scenes are redrawn."""
+    try:
+        data = _gemini(audit_prompt(batch, got, portrait), models)
+        fixes = data.get("fixes") if isinstance(data, dict) else data
+        fixed = 0
+        for sc in (fixes if isinstance(fixes, list) else []):
+            if not isinstance(sc, dict):
+                continue
+            i = int(sc.get("i", -1))
+            if i not in got:
+                continue
+            sc["scene_id"] = f"scene_{i:03d}"
+            try:
+                sc = repair_scene(sc, i, portrait)
+                D.validate_scene(sc)
+                D.draw_scene(sc, 270, 480, set(range(len(sc["elements"]))))
+                got[i] = sc
+                fixed += 1
+            except Exception as e:
+                report["errors"].append(f"audit {i}: {e}")
+        report["redrawn"] = report.get("redrawn", 0) + fixed
+    except Exception as e:  # the check is a bonus: a failure never blocks the video
+        report["errors"].append(f"audit: {type(e).__name__}: {str(e)[:80]}")
+
+
 def plan_scenes(words, total, long, title="", context="", trend_note="", models=None, portrait=None):
     """Returns (list of validated plan scenes aligned to chunks, report dict)."""
     portrait = (not long) if portrait is None else portrait
@@ -252,6 +299,8 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
                 report["errors"].append(f"batch {s}: {type(e).__name__}: {str(e)[:100]}")
                 import time
                 time.sleep(15 * (attempt + 1))
+        if got and use_ai and os.getenv("DIRECTOR_AUDIT", "1") == "1":
+            audit_batch(batch, got, portrait, models, report)
         for c in batch:
             if c["i"] in got:
                 plans[c["i"]] = got[c["i"]]
@@ -265,7 +314,7 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
         sc = plans[c["i"]]
         sc["narration"] = c["text"]
         out.append(sc)
-    print(f"DIRECTOR: {report['ai']} of {report['scenes']} scenes drawn by the AI director, {report['rule_based']} by the rule-based director"
+    print(f"DIRECTOR: {report['ai']} of {report['scenes']} scenes drawn by the AI director ({report.get('redrawn', 0)} redrawn after the relevance check), {report['rule_based']} by the rule-based director"
           + (f" | problems: {report['errors'][:3]}" if report["errors"] else ""))
     return out, cs, report
 
@@ -295,7 +344,7 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
 def _gen(rends, cs, words, levels, total, W, H, fps):
     from scenes import hand_font  # noqa: F401  (font availability check happens in the renderer)
     si, last = 0, None
-    fade = 0.14
+    fade = 0.2
     for n in range(int(total * fps)):
         t = n / fps
         while si + 1 < len(cs) and t >= cs[si + 1]["start"]:
@@ -307,7 +356,11 @@ def _gen(rends, cs, words, levels, total, W, H, fps):
         img = rends[si].frame(t - c["start"], max(c["end"] - c["start"], 0.5), talk, "", ws, widx, bubble=False).convert("RGB")
         since = t - c["start"]
         if si and since < fade and last is not None:
-            img = Image.blend(last, img, since / fade)
+            a = D.ease(since / fade)
+            z = 1 + 0.05 * a  # the old picture pushes in slightly while it dissolves: reads as one camera move, not a cut
+            bw, bh = last.size
+            out = last.resize((bw, bh), Image.BILINEAR, box=(bw * (1 - 1 / z) / 2, bh * (1 - 1 / z) / 2, bw * (1 + 1 / z) / 2, bh * (1 + 1 / z) / 2))
+            img = Image.blend(out, img, a)
         else:
             last = img
         img = img.copy()

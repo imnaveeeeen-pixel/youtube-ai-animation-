@@ -20,6 +20,20 @@ SCREEN_KINDS = ("browser", "chat", "chart", "number", "code", "text")
 MOVES = ("push", "pull", "pan_left", "pan_right", "still")
 
 
+def ease(x):
+    """Smoothstep: starts and ends gently."""
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def ease_out(x):
+    x = min(max(x, 0.0), 1.0)
+    return 1 - (1 - x) ** 3
+
+
+ENTER = 0.24  # seconds a new element takes to fade and settle in
+
+
 class PlanError(ValueError):
     pass
 
@@ -415,23 +429,36 @@ class SceneRenderer:
     def frame(self, t, dur, talk=0.0, said="", words=None, widx=0, caption=True, bubble=True):
         prog = min(max(t / max(dur, 0.1), 0), 1)
         base, head = self.stage(prog)
+        # a new element fades in over ENTER seconds instead of popping: blend the previous picture into the current one
+        times = [a for a in self.reveal_times() if a * dur <= t]
+        if times:
+            at = times[-1]
+            dt = t - at * dur
+            if 0 <= dt < ENTER:
+                prev, _ = self.stage(max(at - 1e-3, 0.0))
+                if prev.size == base.size:
+                    base = Image.blend(prev, base, ease_out(dt / ENTER))
         if head:
             base = S.talk_mouth(base, head, talk)
             if bubble:
                 base = S.bubble(base, head, said)
         cam = self.sc.get("camera", {})
         move = cam.get("move", "still")
-        zoom = {"push": 1.0 + 0.10 * prog, "pull": 1.10 - 0.10 * prog, "pan_left": 1.06, "pan_right": 1.06}.get(move, 1.0)
-        for at in self.reveal_times():  # a small punch each time something new appears
+        e = ease(prog)
+        zoom = {"push": 1.0 + 0.10 * e, "pull": 1.10 - 0.10 * e, "pan_left": 1.06, "pan_right": 1.06}.get(move, 1.0)
+        zoom += 0.006 * math.sin(2 * math.pi * t / 3.1)  # nothing is ever frozen: a very slow breathing drift
+        for at in self.reveal_times():  # a small punch each time something new appears, easing back
             dt = t - at * dur
-            if 0 <= dt < 0.16:
-                zoom += 0.03 * (1 - dt / 0.16)
-        fx = {"pan_left": 0.5 - 0.5 * prog, "pan_right": 0.5 * prog}.get(move, cam.get("fx", 0.5))
+            if 0 <= dt < 0.22:
+                zoom += 0.028 * (1 - dt / 0.22) ** 2
+        zoom = max(zoom, 1.0)
+        fx = {"pan_left": 0.5 - 0.5 * e, "pan_right": 0.5 * e}.get(move, cam.get("fx", 0.5)) + 0.01 * math.sin(2 * math.pi * t / 4.3)
+        fx = min(max(fx, 0.0), 1.0)
         W, H = base.size
         w, h = W / zoom, H / zoom
         fy = cam.get("fy", 0.5)
         left, top = (W - w) * fx, (H - h) * fy
-        img = base.resize((W, H), Image.BILINEAR, box=(left, top, left + w, top + h))
+        img = base.resize((W, H), Image.BICUBIC, box=(left, top, left + w, top + h))
         if caption and words and not (head and bubble):
             d = ImageDraw.Draw(img)
             group = [x for x in words[widx // 3 * 3:widx // 3 * 3 + 3]]
