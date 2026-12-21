@@ -35,11 +35,18 @@ jobs:
           python-version: "3.13"
       - run: |
           for i in 1 2 3 4; do
-            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-comic-neue && break
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation fonts-comic-neue && break
             echo "apt failed, retrying"; sleep 15
           done
+          sudo mkdir -p /usr/local/share/fonts/custom
+          sudo curl -fsSL -o /usr/local/share/fonts/custom/ArchivoBlack-Regular.ttf \
+            https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf || true
+          sudo fc-cache -f || true
           ffmpeg -version | head -1
-      - run: pip install -r requirements.txt
+      - run: |
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
       - uses: actions/cache@v4
         with:
           path: models
@@ -69,6 +76,7 @@ jobs:
           SLOT: ${{ inputs.slot }}
           PUBLISH_AT: ${{ inputs.publish_at }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_AI }}

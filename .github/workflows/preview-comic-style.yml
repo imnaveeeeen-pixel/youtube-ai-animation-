@@ -1,0 +1,79 @@
+name: preview-comic-style
+on:
+  workflow_dispatch:
+    inputs:
+      use_voice:
+        description: Use locked en-US-AndrewNeural voice in preview (true/false)
+        required: false
+        default: "true"
+      use_ai_art:
+        description: Try free AI comic art APIs with SVG fallback (true/false)
+        required: false
+        default: "true"
+      run_live_dry_run:
+        description: Also run pipeline.py DRY_RUN=1 on a real news story (no upload)
+        required: false
+        default: "false"
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install system tools & fonts
+        run: |
+          for i in 1 2 3 4; do
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation && break
+            echo "apt failed, retrying"; sleep 15
+          done
+          sudo mkdir -p /usr/local/share/fonts/custom
+          sudo curl -fsSL -o /usr/local/share/fonts/custom/ArchivoBlack-Regular.ttf \
+            https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf || true
+          sudo fc-cache -f || true
+          ffmpeg -version | head -1
+      - name: Install Python deps & Playwright Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+      - name: Render comic style preview pack (no uploads)
+        env:
+          COMIC_AI_ART: ${{ inputs.use_ai_art == 'false' && '0' || '1' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from comic import renderer
+          use_voice = "${{ inputs.use_voice }}" != "false"
+          renderer.render_preview_pack("out/comic_preview", use_voice=use_voice)
+          PY
+          mkdir -p out/comic_preview/frames
+          ffmpeg -y -loglevel error -i out/comic_preview/sample_short.mp4 -vf "fps=0.35,scale=360:-1" out/comic_preview/frames/short_%02d.jpg || true
+          ffmpeg -y -loglevel error -i out/comic_preview/sample_long.mp4 -vf "fps=0.3,scale=640:-1" out/comic_preview/frames/long_%02d.jpg || true
+      - name: Optional real-news dry-run Short (no upload)
+        if: ${{ inputs.run_live_dry_run == 'true' }}
+        env:
+          TRACK: ai
+          FORMAT: short
+          DRY_RUN: "1"
+          DRY_TAG: comic_dry_run
+          COMIC_AI_ART: ${{ inputs.use_ai_art == 'false' && '0' || '1' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+        run: python pipeline.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: urdailyai-comic-preview
+          path: |
+            out/comic_preview/*.mp4
+            out/comic_preview/*.jpg
+            out/comic_preview/frames/*.jpg
+            ready/comic_dry_run*
+          retention-days: 14
