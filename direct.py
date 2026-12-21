@@ -351,6 +351,7 @@ def _attach_photos(plans, cs, title, context, models):
     on the side away from the host, drawn BEHIND the other elements. A failed search leaves the drawn scene as it was."""
     import stockscenes as K
     K.CACHE.mkdir(parents=True, exist_ok=True)
+    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
     qs = {}
     for _try in range(1):  # Gemini is often overloaded: retry before settling for weak word-picking queries
         qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
