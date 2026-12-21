@@ -603,12 +603,38 @@ def google_focus(items):
             "Only if none of them fits the rules, pick another source.")
 
 
+AI_COMIC_SHORT_PROMPT = """You write one punchy YouTube Short for UrDailyAi about ONE AI news story for a US audience.
+Rhythm (tight, fast, no fluff — like a viral comic explainer):
+1) Hook (at most 9 words): start in the middle of a surprise or everyday moment, never a company press release.
+2) Twist (1 short line): the unexpected catch, jump, or reaction ("Wait a second...").
+3) The trick / insight (1-2 short lines): explain what happened and why it affects ordinary people's jobs, money, phones, school or privacy. Use plain words, contractions, and "you".
+4) Simple rule (1 short line): one practical takeaway the viewer can remember today.
+5) Closer (at most 14 words): ask ONE specific comment question + hit like & subscribe, flowing back into the hook so the Short loops.
+
+Pick the story from SOURCES that most affects ordinary people. TRENDS shows what viewers watch now (topic & title style only, never facts). OUR_BEST lists our own best titles.
+Rules: use ONLY facts and numbers from the chosen source; say who claims it if it is a company claim; do not copy sentences; no invented numbers, no fear-mongering. American English.
+Total length: about 25-35 seconds. hook: at most 9 words. body: 40-58 words (never fewer than 36, never more than 75). closer: at most 14 words.
+MOOD is how the host reacts: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
+thumb_main: 1-3 words for the cover. thumb_sub: 2-4 words on why it matters. cta_comment: 2-3 words describing what viewers should comment.
+Return JSON: {{"title": "under 70 chars", "thumb_main": "", "thumb_sub": "", "cta_comment": "", "hook": "", "body": "", "closer": "", "mood": "", "source_id": 0, "images": ["", "", "", ""]}}
+images: 4 simple comic-object prompts of 2-4 words (no people names, brands or logos).
+TRENDS:
+{trends}
+OUR_BEST:
+{winners}
+RECENT_TITLES (do not repeat their pattern): {past}
+SOURCES:
+{sources}"""
+
+
 def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT: ' + x['buzz_note'] + ']' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
                         for i, x in enumerate(items))
+    use_comic_short = TRACK == "ai" and FORMAT == "short" and not MODE and os.getenv("COMIC_STYLE", "1") != "0"
     base = (EVERGREEN_PROMPT if MODE == "evergreen" else BREAKING_LONG_PROMPT if BLONG
             else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
+            else AI_COMIC_SHORT_PROMPT if use_comic_short
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
                            past=past, sources=sources, question=QUESTION) + extra_rules() + google_focus(items)
@@ -824,13 +850,20 @@ def render(script, audio, words):
     import soundfile as sf
     OUT.mkdir(exist_ok=True)
     total = duration(audio)
+    use_comic = TRACK == "ai" and os.getenv("COMIC_STYLE", "1") != "0"
     if script.get("segs"):
         if not (150 if BLONG else 240 if TRACK == "ai" else 150) <= total <= 1080:
             raise ValueError(f"roundup is {total:.0f} seconds long")
+        if use_comic:
+            from comic import renderer as comic_renderer
+            return comic_renderer.render_long(script["segs"], audio, words, OUT, title=script.get("title", ""), models=MODELS)
         import longform
         return longform.render(script["segs"], audio, words, OUT)
     if total > 60:
         raise ValueError("video longer than 60 seconds")
+    if use_comic:
+        from comic import renderer as comic_renderer
+        return comic_renderer.render_short(script, audio, words, OUT, models=MODELS)
     if not words:
         words = even_timings(" ".join(script[k] for k in ("hook", "body", "closer")), total)
     samples, rate = sf.read(str(audio), dtype="float32")
@@ -1123,14 +1156,18 @@ def main():
         marks = longform.starts(script["segs"], words)
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
         try:
-            import scenes
-            if MODE == "breaking":
-                main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
-                if not main_:
-                    main_, sub_ = scenes.split_headline(script["title"])
-                thumb = scenes.breaking_thumbnail(main_, sub_, OUT, seed=len(script["title"]))
+            if TRACK == "ai" and os.getenv("COMIC_STYLE", "1") != "0":
+                from comic import renderer as comic_renderer
+                thumb = comic_renderer.render_thumbnail(script["title"], OUT, badge="BREAKING AI" if MODE == "breaking" else "WEEKLY AI", breaking=MODE == "breaking")
             else:
-                thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=None if MODE == "evergreen" else [s["headline"] for s in script["stories"]])
+                import scenes
+                if MODE == "breaking":
+                    main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
+                    if not main_:
+                        main_, sub_ = scenes.split_headline(script["title"])
+                    thumb = scenes.breaking_thumbnail(main_, sub_, OUT, seed=len(script["title"]))
+                else:
+                    thumb = scenes.thumbnail(script["title"], NICHE.get("label", "NEWS"), OUT, seed=len(script["title"]), kind="robot", topics=None if MODE == "evergreen" else [s["headline"] for s in script["stories"]])
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     else:
@@ -1143,7 +1180,11 @@ def main():
             main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
             if not main_:
                 main_, sub_ = scenes.split_headline(script["title"])
-            thumb = scenes.short_cover(main_, sub_, OUT, NICHE.get("label", "NEWS"), seed=len(script["title"]), mood=script.get("mood", "shocked"), breaking=MODE == "breaking")
+            if TRACK == "ai" and os.getenv("COMIC_STYLE", "1") != "0":
+                from comic import renderer as comic_renderer
+                thumb = comic_renderer.render_cover(main_, sub_, OUT, NICHE.get("label", "AI NEWS"), mood=script.get("mood", "shocked"), breaking=MODE == "breaking")
+            else:
+                thumb = scenes.short_cover(main_, sub_, OUT, NICHE.get("label", "NEWS"), seed=len(script["title"]), mood=script.get("mood", "shocked"), breaking=MODE == "breaking")
         except Exception as e:
             print("thumbnail skipped:", type(e).__name__, e)
     import visuals
