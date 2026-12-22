@@ -32,6 +32,7 @@ Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or r
  arrow    {x, y, tx, ty, color}   |  link {x, y, tx, ty}
  crowd    {x, y, count, face, scale}  |  desk {x, y, w}  |  rack {x, y, scale}  |  coins {x, y, scale}  |  skyline {x, y, scale}
  quote    {x, y, w, size, text, tx, ty}  a speech bubble pointing at (tx, ty)
+ photo    {x, y, w, h, tilt, q:"2-4 word stock-photo search"}  a REAL PHOTO taped into the scene (x,y = centre). Use it in most scenes for the real thing the words talk about (a place, object, situation), literal and concrete, never a famous person, brand or text. In a Short: w 250-300, h 320-380 at x 0.5-0.75 / y 0.32-0.42, beside the host, tilt -4..4. In wide: w 380, h 280.
  bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}"""
 
 RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narration chunk, design the picture a great animator would draw for exactly those words.
@@ -47,7 +48,7 @@ RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narra
 def _gemini(prompt, models):
     import requests
     last = None
-    for model in models:
+    for model, attempt in [(m, a) for m in models for a in (0, 1)]:
         try:
             r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                               headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
@@ -58,6 +59,9 @@ def _gemini(prompt, models):
         except Exception as e:
             last = e
             print("director model", model, "failed:", type(e).__name__, str(e)[:80])
+            if attempt == 0:
+                import time
+                time.sleep(4)
     raise RuntimeError(f"all director models failed: {last}")
 
 
@@ -217,6 +221,50 @@ def _prompt(batch, context, portrait, title, trend_note, prev):
             'Return JSON only: {"scenes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}, ...]} with one scene for every chunk above.')
 
 
+def audit_prompt(batch, got, portrait):
+    rows = []
+    for c in batch:
+        sc = got.get(c["i"])
+        if not sc:
+            continue
+        pic = []
+        for e in sc["elements"]:
+            bits = [e.get("type", "")] + [str(e[k]) for k in ("name", "kind", "who", "pose", "face", "text", "text2") if e.get(k)]
+            pic.append(" ".join(bits))
+        rows.append(f'{c["i"]}: NARRATION "{c["text"]}" | PICTURE: ' + "; ".join(pic))
+    return (f"{RULES}\n\n{TOOLBOX}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
+            "A scene PASSES only if a viewer with the sound off would understand the main person, object, number or action in the words from the picture alone. "
+            "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. "
+            'For every scene that does not pass, return a better full scene for the same chunk in the same JSON format. '
+            'Return JSON only: {"fixes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}]}; use {"fixes":[]} if all pass.\n\n' + "\n".join(rows))
+
+
+def audit_batch(batch, got, portrait, models, report):
+    """A second pass: does each picture really show what the narrator says? Weak scenes are redrawn."""
+    try:
+        data = _gemini(audit_prompt(batch, got, portrait), models)
+        fixes = data.get("fixes") if isinstance(data, dict) else data
+        fixed = 0
+        for sc in (fixes if isinstance(fixes, list) else []):
+            if not isinstance(sc, dict):
+                continue
+            i = int(sc.get("i", -1))
+            if i not in got:
+                continue
+            sc["scene_id"] = f"scene_{i:03d}"
+            try:
+                sc = repair_scene(sc, i, portrait)
+                D.validate_scene(sc)
+                D.draw_scene(sc, 270, 480, set(range(len(sc["elements"]))))
+                got[i] = sc
+                fixed += 1
+            except Exception as e:
+                report["errors"].append(f"audit {i}: {e}")
+        report["redrawn"] = report.get("redrawn", 0) + fixed
+    except Exception as e:  # the check is a bonus: a failure never blocks the video
+        report["errors"].append(f"audit: {type(e).__name__}: {str(e)[:80]}")
+
+
 def plan_scenes(words, total, long, title="", context="", trend_note="", models=None, portrait=None):
     """Returns (list of validated plan scenes aligned to chunks, report dict)."""
     portrait = (not long) if portrait is None else portrait
@@ -252,6 +300,8 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
                 report["errors"].append(f"batch {s}: {type(e).__name__}: {str(e)[:100]}")
                 import time
                 time.sleep(15 * (attempt + 1))
+        if got and use_ai and os.getenv("DIRECTOR_AUDIT", "1") == "1":
+            audit_batch(batch, got, portrait, models, report)
         for c in batch:
             if c["i"] in got:
                 plans[c["i"]] = got[c["i"]]
@@ -265,7 +315,7 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
         sc = plans[c["i"]]
         sc["narration"] = c["text"]
         out.append(sc)
-    print(f"DIRECTOR: {report['ai']} of {report['scenes']} scenes drawn by the AI director, {report['rule_based']} by the rule-based director"
+    print(f"DIRECTOR: {report['ai']} of {report['scenes']} scenes drawn by the AI director ({report.get('redrawn', 0)} redrawn after the relevance check), {report['rule_based']} by the rule-based director"
           + (f" | problems: {report['errors'][:3]}" if report["errors"] else ""))
     return out, cs, report
 
@@ -273,6 +323,8 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
 # ---------------- drawing ----------------
 def frames(words, levels, total, W, H, fps, title="", context="", trend_note="", long=False, models=None):
     """Plan every scene, then return a generator of PIL frames. Planning happens now so a failure can be handled by the caller."""
+    if os.getenv("DIRECTOR_MODE") == "stock" and H > W:
+        return _stock_frames(words, levels, total, W, H, fps, title, context, models)
     plans, cs, report = plan_scenes(words, total, long, title, context, trend_note or TREND_NOTE, models, portrait=H > W)
     LAST_REPORT.update(report)
     for n, sc in enumerate(plans):  # last line of defence: a scene that cannot be drawn is replaced by one drawn from its own words
@@ -286,16 +338,78 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
             report["rule_based"] += 1
     if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
         raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
+    if os.getenv("DIRECTOR_PHOTOS", "1") == "1":
+        _attach_photos(plans, cs, title, context, models)
     rends = [D.SceneRenderer(sc, W, H) for sc in plans]
     for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
         r.stage(0.0)
     return _gen(rends, cs, words, levels, total, W, H, fps), report
 
 
+def _attach_photos(plans, cs, title, context, models):
+    """Pin a real photo into every drawn scene, chosen by what the narration says (Pexels/Pixabay). The director may place its own; every other scene gets one
+    on the side away from the host, drawn BEHIND the other elements. A failed search leaves the drawn scene as it was."""
+    import stockscenes as K
+    K.CACHE.mkdir(parents=True, exist_ok=True)
+    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    qs = {}
+    for _try in range(1):  # Gemini is often overloaded: retry before settling for weak word-picking queries
+        qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
+        if qs.get("_ok"):
+            break
+    used, n_ok = set(), 0
+    for i, sc in enumerate(plans):
+        els = sc["elements"]
+        mine = [e for e in els if e.get("type") == "photo"]
+        if not mine:
+            host = next((e for e in els if e.get("type") == "person" and e.get("speaker")), None)
+            hx = float(host.get("x", 0.5)) if host else 0.5
+            mine = [{"type": "photo", "x": 0.70 if hx < 0.5 else 0.30, "y": 0.33, "w": 250, "h": 330, "tilt": (-3, 3)[i % 2], "at": 0.0}]
+            els.insert(0, mine[0])
+        if not any(x.get("type") == "person" and x.get("speaker") for x in els):  # the host is in every scene, on the side away from the photo
+            px = float(mine[0].get("x", 0.7))
+            els.append({"type": "person", "who": "host", "x": 0.27 if px > 0.5 else 0.74, "y": 0.99, "scale": 0.93, "speaker": True, "pose": "explain", "face": "smile", "at": 0.0})
+        e = mine[0]
+        for q in [str(e.get("q", ""))[:50]] + qs.get(i, []):
+            if q.strip():
+                p = K.fetch(q, used, K.CACHE / f"d{i}.jpg")
+                if p:
+                    e["path"], e["found"] = p, q
+                    n_ok += 1
+                    print("  photo", i, cs[i]["text"][:36], "->", q)
+                    break
+        sc["elements"] = [x for x in els if x.get("type") != "photo" or x.get("path")] or els
+    print(f"PHOTOS: {n_ok} of {len(plans)} scenes got a photo")
+
+
+def _stock_frames(words, levels, total, W, H, fps, title, context, models):
+    import stockscenes as K
+    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    gs = K.group(chunks(words, total, False))
+    qs = K.queries(gs, title, context, _gemini, models)
+    got = K.photos(gs, qs)
+    rends, report = [], {"scenes": len(gs), "photo": 0, "fallback": 0, "queries": []}
+    for g in gs:
+        if g["i"] in got:
+            rends.append(K.PhotoRenderer(got[g["i"]][0], W, H, g["i"]))
+            report["photo"] += 1
+            report["queries"].append(f'{g["text"][:40]} -> {got[g["i"]][1]}')
+        else:
+            sc = D.validate_scene(rule_scene(g, g["i"], True))
+            sc["narration"] = g["text"]
+            rends.append(D.SceneRenderer(sc, W, H))
+            report["fallback"] += 1
+    LAST_REPORT.update(report)
+    print(f"STOCK: {report['photo']} of {report['scenes']} scenes use a real photo, {report['fallback']} fell back to drawings")
+    for q in report["queries"]:
+        print("  ", q)
+    return _gen(rends, gs, words, levels, total, W, H, fps), report
+
+
 def _gen(rends, cs, words, levels, total, W, H, fps):
     from scenes import hand_font  # noqa: F401  (font availability check happens in the renderer)
     si, last = 0, None
-    fade = 0.14
+    fade = 0.2
     for n in range(int(total * fps)):
         t = n / fps
         while si + 1 < len(cs) and t >= cs[si + 1]["start"]:
@@ -307,7 +421,11 @@ def _gen(rends, cs, words, levels, total, W, H, fps):
         img = rends[si].frame(t - c["start"], max(c["end"] - c["start"], 0.5), talk, "", ws, widx, bubble=False).convert("RGB")
         since = t - c["start"]
         if si and since < fade and last is not None:
-            img = Image.blend(last, img, since / fade)
+            a = D.ease(since / fade)
+            z = 1 + 0.05 * a  # the old picture pushes in slightly while it dissolves: reads as one camera move, not a cut
+            bw, bh = last.size
+            out = last.resize((bw, bh), Image.BILINEAR, box=(bw * (1 - 1 / z) / 2, bh * (1 - 1 / z) / 2, bw * (1 + 1 / z) / 2, bh * (1 + 1 / z) / 2))
+            img = Image.blend(out, img, a)
         else:
             last = img
         img = img.copy()

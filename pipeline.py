@@ -631,7 +631,7 @@ def write_script(items, trends, winners, past, model):
     import requests
     sources = "\n".join(f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT: ' + x['buzz_note'] + ']' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
                         for i, x in enumerate(items))
-    use_comic_short = TRACK == "ai" and FORMAT == "short" and not MODE and os.getenv("COMIC_STYLE", "1") != "0"
+    use_comic_short = TRACK == "ai" and FORMAT == "short" and not MODE and os.getenv("COMIC_STYLE", "0") == "1"
     base = (EVERGREEN_PROMPT if MODE == "evergreen" else BREAKING_LONG_PROMPT if BLONG
             else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else AI_COMIC_SHORT_PROMPT if use_comic_short
@@ -850,7 +850,7 @@ def render(script, audio, words):
     import soundfile as sf
     OUT.mkdir(exist_ok=True)
     total = duration(audio)
-    use_comic = TRACK == "ai" and os.getenv("COMIC_STYLE", "1") != "0"
+    use_comic = TRACK == "ai" and os.getenv("COMIC_STYLE", "0") == "1"
     if script.get("segs"):
         if not (150 if BLONG else 240 if TRACK == "ai" else 150) <= total <= 1080:
             raise ValueError(f"roundup is {total:.0f} seconds long")
@@ -1156,7 +1156,7 @@ def main():
         marks = longform.starts(script["segs"], words)
         used = [items[s["source_id"]]["link"] for s in script["stories"]]
         try:
-            if TRACK == "ai" and os.getenv("COMIC_STYLE", "1") != "0":
+            if TRACK == "ai" and os.getenv("COMIC_STYLE", "0") == "1":
                 from comic import renderer as comic_renderer
                 thumb = comic_renderer.render_thumbnail(script["title"], OUT, badge="BREAKING AI" if MODE == "breaking" else "WEEKLY AI", breaking=MODE == "breaking")
             else:
@@ -1180,7 +1180,7 @@ def main():
             main_, sub_ = (script.get("thumb_main") or "").strip(), (script.get("thumb_sub") or "").strip()
             if not main_:
                 main_, sub_ = scenes.split_headline(script["title"])
-            if TRACK == "ai" and os.getenv("COMIC_STYLE", "1") != "0":
+            if TRACK == "ai" and os.getenv("COMIC_STYLE", "0") == "1":
                 from comic import renderer as comic_renderer
                 thumb = comic_renderer.render_cover(main_, sub_, OUT, NICHE.get("label", "AI NEWS"), mood=script.get("mood", "shocked"), breaking=MODE == "breaking")
             else:
