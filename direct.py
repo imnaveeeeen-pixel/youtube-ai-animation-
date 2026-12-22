@@ -43,6 +43,12 @@ Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or r
  bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}
  prop     {name, x, y, scale, color:[r,g,b], flip:true, text}  one of the PROP NAMES below, standing on y. The best way to show a thing: pick the prop whose name is closest to the noun/verb in the words (a drone, a courthouse, a syringe, a self_driving_car...). Prefer a prop over a generic icon.
  pile     {name, n:2..12, x, y, scale}  n copies of one prop (a stack of coins, a row of cars, many servers, many bugs)
+ PROP MATCHING RULES (accuracy matters more than variety):
+   1. For EVERY concrete noun or action in the words of the scene (a company's product, a place, a tool, money, a vehicle, a body part, a document), look through the PROP NAMES list and the keywords after each name, and pick the prop whose meaning is the closest match. Read the whole list before choosing; never settle on the first prop that loosely fits.
+   2. Match meaning, not sound: "bank run" = bank, "model training" = gpu_card or data_center, "layoffs" = office_tower with an empty briefcase, not a random shape. If two props fit, use both (one prop, one pile).
+   3. Never use a prop only because it looks nice. If nothing in the list fits the noun, use a sketch, or a screen with the word on it. Never a wrong prop.
+   4. Pick the backdrop room the same way: the room where the sentence happens, not a generic one.
+   5. Put the matched prop next to the host, big enough to read (scale 0.9 to 1.3), and use the "text" field to label it when the prop alone could be misread.
  sketch   {x, y, scale, shapes:[...]}  ONLY when no prop name fits: draw the object yourself in a -1..1 box (y down), at most 24 shapes: ["r",x0,y0,x1,y1,fill,round] ["e",cx,cy,rx,ry,fill] ["p",[[x,y],...],fill] ["l",[[x,y],...],width,colour] ["a",cx,cy,rx,ry,a0,a1,width,colour] ["t",x,y,"text",size,colour]. Colours: "A" main, k ink, w white, g/G greys, y yellow, r red, R dark red, o orange, b/B blue, c cyan, m/M green, p pink, u purple, n/N brown, s skin, d dark.
 PROP NAMES by category:
 """ + _catalog()).replace("__ROOMS__", " | ".join(D.BACKDROPS))
