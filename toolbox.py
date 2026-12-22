@@ -1,6 +1,6 @@
 """The big toolbox: every prop and room, plus freeform sketches and piles. Import this, not the parts."""
 import math
-import props_tech, props_places, props_life, props_world, props_home, props_more1, props_more2  # noqa: F401  (they register their props on import)
+import props_tech, props_places, props_life, props_world, props_home, props_more1, props_more2, props_more3  # noqa: F401  (they register their props on import)
 import rooms
 from toolbox_engine import PROPS, KEYWORDS, WORDS_OF, COL, prop, draw, resolve, INK
 
