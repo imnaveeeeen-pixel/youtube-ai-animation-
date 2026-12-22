@@ -604,7 +604,7 @@ def money_prompt():
         return text
     return (text.replace("US stock market or finance story\nto a beginner in the US", "Indian share market, economy or personal finance story\nto a beginner in India")
             .replace("American English, friendly, use \"you\".",
-                     "Simple, clear Indian English, friendly, use \"you\". Write money in rupees (\u20b9) and use lakh and crore the way Indians say them, but only numbers that are in the source. "
+                     "Simple, clear Indian English, friendly, use \"you\". Short sentences of at most 14 words, everyday words an Indian viewer says (paisa, salary, EMI, kharcha-style plain talk is fine in English letters only when it is a common word), no idioms, no British or American slang. Write money in rupees (\u20b9) and use lakh and crore the way Indians say them, but only numbers that are in the source. "
                      "Link it to everyday life in India (salary, EMI, FD, SIP, UPI, gold, petrol, rent, GST) when the source supports it. "
                      "Winning pattern: a real RBI, SEBI, bank or government decision that changes what an ordinary person pays or earns, told as a story with one clear 'what it means for you'. "
                      "No stock tips, no 'buy' or 'sell' language, no predictions: if you cannot say it without advice, pick another story.")

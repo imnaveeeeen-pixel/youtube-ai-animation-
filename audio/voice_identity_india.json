@@ -4,11 +4,11 @@
   "gender_presentation": "male",
   "accent": "Indian English",
   "speaking_style": "natural conversational explainer",
-  "pace": "moderate",
+  "pace": "clear and unhurried",
   "consistency": "locked",
   "provider": "edge_tts",
   "settings": {
-    "rate": "-3%",
+    "rate": "-6%",
     "pitch": "+0Hz"
   },
   "status": "approved_interim",
