@@ -16,6 +16,7 @@ import directed2d as D
 BATCH = 12
 TREND_NOTE = ""  # set by the pipeline from the YouTube trending research
 LAST_REPORT = {}
+DEFAULT_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"]  # the pipeline replaces this with the channel's own list
 
 
 def _catalog():
@@ -294,7 +295,7 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
     """Returns (list of validated plan scenes aligned to chunks, report dict)."""
     portrait = (not long) if portrait is None else portrait
     cs = chunks(words, total, long)
-    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    models = models or DEFAULT_MODELS
     plans, report = {}, {"scenes": len(cs), "ai": 0, "rule_based": 0, "errors": []}
     prev = ""
     use_ai = bool(os.getenv("GEMINI_API_KEY")) and os.getenv("DIRECTOR", "ai") != "rules"
@@ -376,7 +377,7 @@ def _attach_photos(plans, cs, title, context, models):
     on the side away from the host, drawn BEHIND the other elements. A failed search leaves the drawn scene as it was."""
     import stockscenes as K
     K.CACHE.mkdir(parents=True, exist_ok=True)
-    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    models = models or DEFAULT_MODELS
     qs = {}
     for _try in range(1):  # Gemini is often overloaded: retry before settling for weak word-picking queries
         qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
@@ -409,7 +410,7 @@ def _attach_photos(plans, cs, title, context, models):
 
 def _stock_frames(words, levels, total, W, H, fps, title, context, models):
     import stockscenes as K
-    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    models = models or DEFAULT_MODELS
     gs = K.group(chunks(words, total, False))
     qs = K.queries(gs, title, context, _gemini, models)
     got = K.photos(gs, qs)

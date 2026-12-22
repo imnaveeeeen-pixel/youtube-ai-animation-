@@ -94,7 +94,16 @@ if TRACK == "markets":
         "https://feeds.marketwatch.com/marketwatch/topstories",
     ]
 VOICE = os.getenv("VOICE") or NICHE["voice"]
-MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest"]  # different models fail at different times
+# Every channel has its OWN ordered model list (plus its own API key), so one channel's traffic or an overloaded model never starves another channel.
+# A name Google does not know simply fails fast and the next model is tried. Override per channel: GEMINI_MODELS_INDIA="a,b,c"
+TRACK_MODELS = {"ai": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"],
+                "india": ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"],
+                "markets": ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"],
+                "crime": ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"],
+                "history": ["gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"],
+                "space": ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"]}
+MODELS = ([m.strip() for m in (os.getenv("GEMINI_MODELS_" + TRACK.upper()) or "").split(",") if m.strip()]
+          or ([os.getenv("GEMINI_MODEL")] if os.getenv("GEMINI_MODEL") else []) + TRACK_MODELS.get(TRACK, TRACK_MODELS["ai"]))
 FORMAT = os.getenv("FORMAT") or "short"
 MODE = os.getenv("MODE") or ""  # "breaking" = a Short about a story that just broke out; "evergreen" = a search-friendly explainer
 BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs (3 outlets, or 120 Hacker News points)
@@ -1128,6 +1137,7 @@ def main():
     global ARM
     trends, winners = research(history)
     import direct
+    direct.DEFAULT_MODELS = MODELS  # this channel's own model list for the scene director too
     direct.TREND_NOTE = "\n".join(trends[:8])
     ARM = choose_arm(history)
     print("hook style:", ARM)
