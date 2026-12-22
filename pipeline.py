@@ -110,6 +110,21 @@ BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs
 QUESTION = ""
 BLONG = MODE == "breaking" and FORMAT == "long"  # the detailed 3-minute video about a breaking story
 FALLBACK_UTC = {"short": 99, "long": 99}  # off: breakout Shorts are extra, only for real breakouts (never a filler to reach a quota)  # if nothing broke out by then, cover the day's top story anyway so the channel never goes quiet
+EVERGREEN_INDIA = [  # evergreen questions Indians search for (explained facts, never advice)
+    {"q": "SIP vs FD: what is the difference?", "kw": ["sip", "fd", "fixed deposit", "mutual fund", "interest", "returns"]},
+    {"q": "How does the repo rate change your home loan EMI?", "kw": ["repo", "rbi", "emi", "loan", "rate", "home loan"]},
+    {"q": "How is income tax calculated in India?", "kw": ["tax", "income tax", "itr", "slab", "regime", "deduction"]},
+    {"q": "What is GST and how does it affect what you pay?", "kw": ["gst", "tax", "council", "rate", "invoice"]},
+    {"q": "How do UPI payments work?", "kw": ["upi", "npci", "payment", "digital", "qr", "transaction"]},
+    {"q": "What is a CIBIL score and how does it work?", "kw": ["cibil", "credit score", "credit", "loan", "card"]},
+    {"q": "Why do gold prices change in India?", "kw": ["gold", "silver", "price", "bullion", "import duty"]},
+    {"q": "What are Sensex and Nifty, and why do they move?", "kw": ["sensex", "nifty", "market", "index", "stocks", "fii"]},
+    {"q": "What does inflation mean for your monthly budget?", "kw": ["inflation", "cpi", "prices", "food", "rbi"]},
+    {"q": "How does the stock market work in India?", "kw": ["sebi", "nse", "bse", "demat", "ipo", "stocks"]},
+    {"q": "What is a mutual fund and how does it work?", "kw": ["mutual fund", "amfi", "nav", "sip", "equity", "debt fund"]},
+    {"q": "How do bank deposits stay safe in India?", "kw": ["dicgc", "deposit", "bank", "insurance", "rbi"]},
+]
+
 EVERGREEN = [  # real questions people search for; each becomes one explainer built from recent reporting
     {"q": "Will AI take your job?", "kw": ["jobs", "layoff", "workers", "employment", "automation", "hiring"]},
     {"q": "What is an AI agent and how does it work?", "kw": ["agent", "agents", "autonomous", "assistant"]},
@@ -645,6 +660,9 @@ def write_script(items, trends, winners, past, model):
             else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else AI_COMIC_SHORT_PROMPT if use_comic_short
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
+    if MODE == "evergreen" and TRACK == "india":
+        base = (base.replace("for a US audience", "for an Indian audience")
+                .replace("American English, upbeat friend talking to one person:", "Simple, clear Indian English, upbeat friend talking to one person; write money in rupees and use lakh and crore the way Indians say them, but only numbers that are in the sources; no stock tips, no buy or sell language, no predictions; explain how it works, never what to buy:"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
                            past=past, sources=sources, question=QUESTION) + extra_rules() + google_focus(items)
     r = requests.post(
@@ -1126,7 +1144,8 @@ def main():
         covered = history.get("evergreen_used", [])
         def covers(t):
             return [x for x in items if any(k in (x["title"] + " " + x["summary"]).lower() for k in t["kw"])]
-        pool = [t for t in EVERGREEN if t["q"] not in covered] or EVERGREEN
+        EG = EVERGREEN_INDIA if TRACK == "india" else EVERGREEN
+        pool = [t for t in EG if t["q"] not in covered] or EG
         topic = max(pool, key=lambda t: len(covers(t)))  # the question with the most relevant reporting, so sections stay on topic
         QUESTION = topic["q"]
         hits = covers(topic)
