@@ -16,10 +16,16 @@ import directed2d as D
 BATCH = 12
 TREND_NOTE = ""  # set by the pipeline from the YouTube trending research
 LAST_REPORT = {}
+
+
+def _catalog():
+    import toolbox as TB
+    return TB.catalog_text()
+
 SHORT_RE = re.compile(r"[.!?]['\")]*$")
 
-TOOLBOX = """TOOLBOX (the only things the renderer can draw; everything else is invalid):
-backdrop.kind: room | outdoor | city | tech | stage | plain | black      (optional backdrop.wall / floor / top / bottom as [r,g,b])
+TOOLBOX = ("""TOOLBOX (the only things the renderer can draw; everything else is invalid):
+backdrop.kind: __ROOMS__ (pick the place the words happen in, never a generic one when a specific one exists) (optional backdrop.wall / floor / top / bottom as [r,g,b])
 camera.move: push | pull | pan_left | pan_right | still
 Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or rests; "at" 0..1 = when in the scene it appears; at most 9 elements):
  person   {who:"host"|"boss"|"dev"|"lead"|"exec"|"doc", x, y, scale, pose:"stand|explain|point|cheer|cheeks|chin|hips|type|give|shrug", face:"flat|smile|laugh|frown|worry|angry|shock", look:"left|right", speaker:true}
@@ -33,7 +39,12 @@ Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or r
  crowd    {x, y, count, face, scale}  |  desk {x, y, w}  |  rack {x, y, scale}  |  coins {x, y, scale}  |  skyline {x, y, scale}
  quote    {x, y, w, size, text, tx, ty}  a speech bubble pointing at (tx, ty)
  photo    {x, y, w, h, tilt, q:"2-4 word stock-photo search"}  a REAL PHOTO taped into the scene (x,y = centre). Use it in most scenes for the real thing the words talk about (a place, object, situation), literal and concrete, never a famous person, brand or text. In a Short: w 250-300, h 320-380 at x 0.5-0.75 / y 0.32-0.42, beside the host, tilt -4..4. In wide: w 380, h 280.
- bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}"""
+ bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}
+ prop     {name, x, y, scale, color:[r,g,b], flip:true, text}  one of the PROP NAMES below, standing on y. The best way to show a thing: pick the prop whose name is closest to the noun/verb in the words (a drone, a courthouse, a syringe, a self_driving_car...). Prefer a prop over a generic icon.
+ pile     {name, n:2..12, x, y, scale}  n copies of one prop (a stack of coins, a row of cars, many servers, many bugs)
+ sketch   {x, y, scale, shapes:[...]}  ONLY when no prop name fits: draw the object yourself in a -1..1 box (y down), at most 24 shapes: ["r",x0,y0,x1,y1,fill,round] ["e",cx,cy,rx,ry,fill] ["p",[[x,y],...],fill] ["l",[[x,y],...],width,colour] ["a",cx,cy,rx,ry,a0,a1,width,colour] ["t",x,y,"text",size,colour]. Colours: "A" main, k ink, w white, g/G greys, y yellow, r red, R dark red, o orange, b/B blue, c cyan, m/M green, p pink, u purple, n/N brown, s skin, d dark.
+PROP NAMES by category:
+""" + _catalog()).replace("__ROOMS__", " | ".join(D.BACKDROPS))
 
 RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narration chunk, design the picture a great animator would draw for exactly those words.
 - One permanent main character: the HOST (who:"host"), the narrator. In almost every scene he appears with "speaker":true (exactly one speaker per scene, standing at y 0.99, scale 0.9-0.95, x around 0.27, 0.5 or 0.74 so he does not cover the main picture).
@@ -129,7 +140,10 @@ def rule_scene(c, n, portrait):
         els.append({"type": "screen", "kind": "number", "x": side, "y": 0.5, "w": 230, "h": 150, "text": num.upper(), "text2": (names[0] if names else "").upper()[:20], "at": 0.2})
     elif names:
         els.append({"type": "sign", "x": side, "y": 0.5, "w": 200, "size": max(20, min(34, int(300 / max(len(names[0]), 1)))), "text": names[0].upper(), "at": 0.1})
-    if icons:
+    kw = next((D.TB.KEYWORDS[w] for w in re.findall(r"[a-z]{3,}", low) if w in D.TB.KEYWORDS), None)
+    if kw:
+        els.append({"type": "prop", "name": kw, "x": side, "y": 0.42, "scale": 1.0, "at": 0.3})
+    elif icons:
         els.append({"type": "icon", "name": icons[0], "x": side, "y": 0.22, "r": 62, "at": 0.35})
     if len(icons) > 1:
         els.append({"type": "icon", "name": icons[1], "x": 0.5 if host_x != 0.5 else 0.2, "y": 0.14, "r": 40, "at": 0.55})
@@ -137,14 +151,14 @@ def rule_scene(c, n, portrait):
         els.append({"type": "robot", "x": side, "y": 0.52, "scale": 0.6, "at": 0.25})
     if len(els) == 1:
         els.append({"type": "icon", "name": "lightbulb", "x": side, "y": 0.3, "r": 70, "at": 0.2})
-    return {"scene_id": f"scene_{n:03d}", "backdrop": {"kind": backs[n % len(backs)]}, "camera": {"move": ["push", "pull", "pan_left", "pan_right", "push"][n % 5]}, "elements": els}
+    return {"scene_id": f"scene_{n:03d}", "backdrop": {"kind": next((D.TB.rooms.WORDS[w] for w in re.findall(r"[a-z]{3,}", low) if w in D.TB.rooms.WORDS), backs[n % len(backs)])}, "camera": {"move": ["push", "pull", "pan_left", "pan_right", "push"][n % 5]}, "elements": els}
 
 
 
 # ---------------- repair: the AI sometimes writes sloppy plans (wrong keys, numbers as text); fix what is fixable ----------------
 ALIAS = {"text": "label", "speech_bubble": "quote", "bubble": "quote", "character": "person", "host": "person", "human": "person", "card": "text_card",
-         "textcard": "text_card", "monitor": "screen", "chart": "screen", "number": "screen", "browser": "screen", "chat": "screen", "signpost": "sign"}
-NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "value")
+         "textcard": "text_card", "object": "prop", "item": "prop", "thing": "prop", "drawing": "sketch", "props": "pile", "monitor": "screen", "chart": "screen", "number": "screen", "browser": "screen", "chat": "screen", "signpost": "sign"}
+NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "value", "n")
 STR = ("text", "text2", "name")
 
 
@@ -153,7 +167,7 @@ def repair_scene(sc, n=0, portrait=True):
     sc["scene_id"] = sc.get("scene_id") or f"scene_{n:03d}"
     bd = sc.get("backdrop") if isinstance(sc.get("backdrop"), dict) else {}
     if bd.get("kind") not in D.BACKDROPS:
-        bd = {"kind": "room"}
+        bd = dict(bd, kind=D.TB.rooms.resolve_room(bd.get("kind")) or "room")
     sc["backdrop"] = bd
     cam = sc.get("camera") if isinstance(sc.get("camera"), dict) else {}
     sc["camera"] = {"move": cam.get("move") if cam.get("move") in D.MOVES else "still"}
@@ -196,7 +210,18 @@ def repair_scene(sc, n=0, portrait=True):
             if k in e:
                 e[k] = str(e[k])[:60]
         if t == "icon" and e.get("name") not in D.ICONS:
-            e["name"] = "star"
+            e["name"] = D.TB.resolve(e.get("name")) if e.get("name") else "star"
+            e["type"], t = "prop", "prop"
+        if t in ("prop", "pile"):
+            e["name"] = D.TB.resolve(e.get("name"))
+            if "r" in e and e["r"] > 400:
+                del e["r"]
+        if t == "pile":
+            e["n"] = max(2, min(12, int(e.get("n", e.get("count", 4)))))
+        if t == "sketch":
+            e["shapes"] = D.TB.clean_sketch(e.get("shapes"))
+            if not e["shapes"]:
+                continue
         if t == "screen" and e.get("kind", "browser") not in D.SCREEN_KINDS:
             e["kind"] = "text"
         if t == "person":
