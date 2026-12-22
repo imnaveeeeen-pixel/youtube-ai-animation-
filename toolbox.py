@@ -2,7 +2,7 @@
 import math
 import props_tech, props_places, props_life, props_world, props_home, props_more1, props_more2  # noqa: F401  (they register their props on import)
 import rooms
-from toolbox_engine import PROPS, KEYWORDS, COL, prop, draw, resolve, INK
+from toolbox_engine import PROPS, KEYWORDS, WORDS_OF, COL, prop, draw, resolve, INK
 
 ROOMS = rooms.ROOMS
 CATS = {}
@@ -12,7 +12,10 @@ for _n, (_c, _s, _a) in PROPS.items():
 
 def catalog_text():
     """Compact name lists for the director's prompt."""
-    lines = [f" {c}: " + " ".join(sorted(v)) for c, v in sorted(CATS.items())]
+    def one(n):
+        w = [x for x in WORDS_OF.get(n, []) if x != n][:4]
+        return n + ("(" + ",".join(w) + ")" if w else "")
+    lines = [f" {c}: " + " ".join(one(n) for n in sorted(v)) for c, v in sorted(CATS.items())]
     return "\n".join(lines)
 
 

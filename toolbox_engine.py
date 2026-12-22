@@ -67,11 +67,13 @@ def wheel(x, y, rr=0.18):
 
 
 PROPS = {}   # name -> (category, spec, default colour)
+WORDS_OF = {}  # prop name -> its search words, shown to the AI director
 KEYWORDS = {}  # extra search words -> prop name
 
 
 def add(cat, name, spec, A=(80, 150, 225), words=""):
     PROPS[name] = (cat, spec, A)
+    WORDS_OF[name] = words.split()
     for w in words.split():
         KEYWORDS.setdefault(w.lower(), name)
 
