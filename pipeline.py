@@ -40,7 +40,7 @@ NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),
-    "india": dict(voice="bm_george", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
+    "india": dict(voice="bm_george", hours=(8, 21, 19), days=(0, 2, 5), cat="27", query="share market india",
                   tz="Asia/Kolkata", region="IN", lang="en-IN", label="MONEY", market="India",
                   tags="#PersonalFinance #StockMarket #Nifty #SIP #India",
                   feeds=["https://www.rbi.org.in/pressreleases_rss.xml", "https://www.sebi.gov.in/sebirss.xml",
