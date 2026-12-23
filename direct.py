@@ -25,6 +25,11 @@ def _catalog():
 
 SHORT_RE = re.compile(r"[.!?]['\")]*$")
 
+def PHOTOS_ON():
+    """Real stock photos in the scenes. Off for the US AI channel (props only); DIRECTOR_PHOTOS=1 or 0 overrides."""
+    return os.getenv("DIRECTOR_PHOTOS", "0" if os.getenv("TRACK", "ai") == "ai" else "1") == "1"
+
+
 TOOLBOX = ("""TOOLBOX (the only things the renderer can draw; everything else is invalid):
 backdrop.kind: __ROOMS__ (pick the place the words happen in, never a generic one when a specific one exists) (optional backdrop.wall / floor / top / bottom as [r,g,b])
 camera.move: push | pull | pan_left | pan_right | still
@@ -169,6 +174,14 @@ NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "val
 STR = ("text", "text2", "name")
 
 
+def _toolbox():
+    if PHOTOS_ON():
+        return TOOLBOX
+    keep = [l for l in TOOLBOX.split("\n") if not l.lstrip().startswith("photo ")]
+    return "\n".join(keep) + ("\n NO PHOTOS in this channel: tell every scene with PROPS. Use 2 or 3 matched props per scene (scale 1.0 to 1.5), a piles of "
+                              "items when the words are about amounts, a room backdrop that fits, and a sketch when no prop fits. Never type photo.")
+
+
 def repair_scene(sc, n=0, portrait=True):
     sc = dict(sc)
     sc["scene_id"] = sc.get("scene_id") or f"scene_{n:03d}"
@@ -247,7 +260,7 @@ def _prompt(batch, context, portrait, title, trend_note, prev):
     fmt = ("VERTICAL 9:16 phone video. Design space is about 540 wide x 960 tall units. Screens are about 200-260 wide; keep x between 0.15 and 0.85; things must not overlap the host."
            if portrait else "WIDE 16:9 video. Design space is 1280 wide x 720 tall units. There is lots of horizontal room: screens 300-420 wide, signs 220-300 wide, text sizes 40-70; use the whole width.")
     lines = "\n".join(f'{c["i"]}: "{c["text"]}"  ({c["end"] - c["start"]:.1f}s)' for c in batch)
-    return (f"{RULES}\n\n{TOOLBOX}\n\nFORMAT: {fmt}\n\nVIDEO TITLE: {title}\nWHAT IS TRENDING IN THIS NICHE RIGHT NOW (match this energy, never copy):\n{trend_note or '-'}\n"
+    return (f"{RULES}\n\n{_toolbox()}\n\nFORMAT: {fmt}\n\nVIDEO TITLE: {title}\nWHAT IS TRENDING IN THIS NICHE RIGHT NOW (match this energy, never copy):\n{trend_note or '-'}\n"
             f"STORY CONTEXT: {context[:700]}\nPREVIOUS SCENES (do not repeat their look): {prev or 'none'}\n\n"
             f"NARRATION CHUNKS (draw each one; keep the numbers/names exactly as written):\n{lines}\n\n"
             'Return JSON only: {"scenes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}, ...]} with one scene for every chunk above.')
@@ -264,7 +277,7 @@ def audit_prompt(batch, got, portrait):
             bits = [e.get("type", "")] + [str(e[k]) for k in ("name", "kind", "who", "pose", "face", "text", "text2") if e.get(k)]
             pic.append(" ".join(bits))
         rows.append(f'{c["i"]}: NARRATION "{c["text"]}" | PICTURE: ' + "; ".join(pic))
-    return (f"{RULES}\n\n{TOOLBOX}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
+    return (f"{RULES}\n\n{_toolbox()}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
             "A scene PASSES only if a viewer with the sound off would understand the main person, object, number or action in the words from the picture alone. "
             "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. "
             'For every scene that does not pass, return a better full scene for the same chunk in the same JSON format. '
@@ -370,7 +383,10 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
             report["rule_based"] += 1
     if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
         raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
-    if os.getenv("DIRECTOR_PHOTOS", "1") == "1":
+    if not PHOTOS_ON():
+        for sc in plans:
+            sc["elements"] = [x for x in sc.get("elements", []) if x.get("type") != "photo"] or sc.get("elements", [])
+    if PHOTOS_ON():
         _attach_photos(plans, cs, title, context, models)
     rends = [D.SceneRenderer(sc, W, H) for sc in plans]
     for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
