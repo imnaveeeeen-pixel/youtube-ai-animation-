@@ -440,6 +440,8 @@ def research(history):
     return trends, winners
 
 
+FMT_SHORT_AI = os.getenv("TRACK", "ai") == "ai"  # the US channel's Shorts are written at about 18 seconds
+
 # ---------- script ----------
 PROMPT = """You write one YouTube Short about ONE AI news story for a US audience.
 Pick the story from SOURCES that most affects ordinary people's jobs, money, phones,
@@ -452,8 +454,8 @@ does not keep. American English.
 Write like an upbeat friend talking to one person: use "you", contractions, vivid verbs.
 WHAT WORKS ON OUR CHANNEL (from our analytics): (1) a person in conflict with a company (quits, sues, warns, leaks) and (2) "you can now do X" launches of a feature a viewer can use; viewers are working adults, so stress what it means for their job, phone, money or privacy; name the product or company in the title so search finds it. Most viewers swipe away in the first two seconds: hook must open with the surprise or a question, never with a company name or a setup.
 VIRAL RULES (our 10 public Shorts: the best got 772, 644, 546 and 445 views, the worst 25 to 62): CHOOSE by this ladder and take the highest rung that has a story: (1) a named person hurt by AI, or a named person who quits, sues, leaks or warns; (2) something that changes the viewer's own money, job, school, phone or privacy THIS week; (3) a "you can now do X" feature a viewer can try today; (4) a big claim, only if a number or a name makes it concrete. Skip pure company, policy or earnings stories with no person or personal stake. TITLE: "who + what happened + what it means for you", 45-65 chars, one named subject, one concrete detail (a number, a place, a person). Never use the words bombshell, shocking, game-changer, insane, secret, or "you won't believe". The first spoken words are the viewer's stake or the person ("Your..." / "A teenager..." / "An engineer..."), never a company name. Every sentence adds one new fact; cut anything that could be removed. The final line names a side the viewer can argue ("Team A or Team B?") so comments pour in.
-SHORT AND FAST: the whole Short must run about 25 seconds, so the total is about 65 words. hook: at most 9 words, concrete, spoken first; it must open a question or a surprise that is only answered at the very end. body: 38-48 words (count them, never fewer than 35), very short sentences, no filler:
-what happened, why it matters to the viewer. closer: at most 13 words: first the payoff that answers the hook (a last twist), then ask for the viewer's opinion in ONE
+SHORT AND FAST: our viewers swipe away too early (only 33-46% stay), so the whole Short must run about 18 seconds, so the total is about 48 words. hook: at most 8 words, concrete, spoken first; it must open a question or a surprise that is only answered at the very end. body: 26-32 words (count them, never fewer than 24), very short sentences, no filler, one idea, the single most important fact first:
+what happened, why it matters to the viewer. closer: at most 12 words: first the payoff that answers the hook (a last twist), then ask for the viewer's opinion in ONE
 specific question ("Smart move or scary?"), tell them to comment it, and like and subscribe. The last words should flow back into the hook so the Short loops.
 MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
 thumb_main: the ONE thing this is about, 1-3 words, printed huge on the cover (a company, product or person, or a striking claim); thumb_sub: 2-4 words on why it matters.
@@ -691,7 +693,7 @@ def check_script(script, items):
     if len(script["title"]) > 90 or len(script["hook"].split()) > 13 or len(script["closer"].split()) > 26:
         raise ValueError("title, hook or closer too long")
     words = len(script["body"].split())
-    if not 35 <= words <= 110:
+    if not (24 if FMT_SHORT_AI else 35) <= words <= 110:
         raise ValueError(f"body length out of range ({words} words)")
     if TRACK in ("markets", "india") and ADVICE.search(" ".join(str(script.get(k, "")) for k in ("title", "hook", "body", "closer", "english"))):
         raise ValueError("sounds like financial advice or a prediction")
