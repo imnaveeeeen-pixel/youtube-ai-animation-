@@ -280,7 +280,7 @@ def audit_prompt(batch, got, portrait):
         rows.append(f'{c["i"]}: NARRATION "{c["text"]}" | PICTURE: ' + "; ".join(pic))
     return (f"{RULES}\n\n{_toolbox()}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
             "A scene PASSES only if a viewer with the sound off would understand the main person, object, number or action in the words from the picture alone. "
-            "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. "
+            "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. ""For each scene, name the main noun or action in the words, then check that a prop or room for THAT noun is on screen; a prop that does not match the words (a coin pile when the words are about a lawsuit, a lightbulb for anything) FAILS. Redraw failing scenes with the best-matching prop from the full PROP NAMES list (search every category, including ai_tech, ai_concepts, politics, economy, daily_life, landmarks, world_events), and a fitting room. "
             'For every scene that does not pass, return a better full scene for the same chunk in the same JSON format. '
             'Return JSON only: {"fixes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}]}; use {"fixes":[]} if all pass.\n\n' + "\n".join(rows))
 
