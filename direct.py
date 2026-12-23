@@ -48,6 +48,7 @@ Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or r
  bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}
  prop     {name, x, y, scale, color:[r,g,b], flip:true, text}  one of the PROP NAMES below, standing on y. The best way to show a thing: pick the prop whose name is closest to the noun/verb in the words (a drone, a courthouse, a syringe, a self_driving_car...). Prefer a prop over a generic icon.
  pile     {name, n:2..12, x, y, scale}  n copies of one prop (a stack of coins, a row of cars, many servers, many bugs)
+ VARIETY RULES: the PROP NAMES list is your full vocabulary (over 600 props and 65 rooms): scan ALL categories for every scene, including the unusual ones (ai_tech, ai_concepts, politics, economy, daily_life, landmarks, world_events). Do not default to the same few props. Inside one video use no prop in more than 2 scenes and no room in more than 2 scenes; aim for 8+ different props per Short. A specific prop beats a generic one (tariff_tag, not a coin pile, for a tariff; eviction_notice, not a paper, for a landlord).
  PROP MATCHING RULES (accuracy matters more than variety):
    1. For EVERY concrete noun or action in the words of the scene (a company's product, a place, a tool, money, a vehicle, a body part, a document), look through the PROP NAMES list and the keywords after each name, and pick the prop whose meaning is the closest match. Read the whole list before choosing; never settle on the first prop that loosely fits.
    2. Match meaning, not sound: "bank run" = bank, "model training" = gpu_card or data_center, "layoffs" = office_tower with an empty briefcase, not a random shape. If two props fit, use both (one prop, one pile).
@@ -383,6 +384,9 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
             report["rule_based"] += 1
     if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
         raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
+    _used = [e.get("name") for sc in plans for e in sc.get("elements", []) if e.get("type") in ("prop", "pile") and e.get("name")]
+    _rooms = [sc.get("backdrop", {}).get("kind") if isinstance(sc.get("backdrop"), dict) else sc.get("backdrop") for sc in plans]
+    print(f"TOOLBOX USE: {len(set(_used))} different props in {len(_used)} placements, {len(set(_rooms))} different rooms in {len(_rooms)} scenes")
     if not PHOTOS_ON():
         for sc in plans:
             sc["elements"] = [x for x in sc.get("elements", []) if x.get("type") != "photo"] or sc.get("elements", [])
