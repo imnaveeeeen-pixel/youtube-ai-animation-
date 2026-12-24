@@ -96,12 +96,12 @@ if TRACK == "markets":
 VOICE = os.getenv("VOICE") or NICHE["voice"]
 # Every channel has its OWN ordered model list (plus its own API key), so one channel's traffic or an overloaded model never starves another channel.
 # A name Google does not know simply fails fast and the next model is tried. Override per channel: GEMINI_MODELS_INDIA="a,b,c"
-TRACK_MODELS = {"ai": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"],
-                "india": ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"],
-                "markets": ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"],
-                "crime": ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"],
-                "history": ["gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"],
-                "space": ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"]}
+TRACK_MODELS = {"ai": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest"],  # only the "-latest" names are known to exist; others gave 404
+                "india": ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-pro-latest"],
+                "markets": ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-pro-latest"],
+                "crime": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest"],
+                "history": ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-pro-latest"],
+                "space": ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-pro-latest"]}
 MODELS = ([m.strip() for m in (os.getenv("GEMINI_MODELS_" + TRACK.upper()) or "").split(",") if m.strip()]
           or ([os.getenv("GEMINI_MODEL")] if os.getenv("GEMINI_MODEL") else []) + TRACK_MODELS.get(TRACK, TRACK_MODELS["ai"]))
 FORMAT = os.getenv("FORMAT") or "short"
