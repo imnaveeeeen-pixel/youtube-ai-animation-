@@ -166,7 +166,7 @@ def retry(fn, tries=3, wait=20):
             print(f"attempt {n}/{tries} failed: {type(e).__name__}: {e}")
             if n == tries:
                 raise
-            time.sleep(wait * n)
+            time.sleep(min(wait * n, 45))  # long waits made an overloaded-Gemini day take half an hour
 
 
 def load_history():
@@ -761,7 +761,7 @@ def make_script(items, trends, winners, past):
         script = write_script(items, trends, winners, past, MODELS[next(attempt) % len(MODELS)])
         (check_long if FORMAT == "long" else check_script)(script, items)
         return script
-    return retry(once, tries=10, wait=40)
+    return retry(once, tries=10, wait=8)
 
 
 # ---------- stock photos ----------
