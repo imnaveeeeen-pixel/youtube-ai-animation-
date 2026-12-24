@@ -41,7 +41,18 @@ class PlanError(ValueError):
 
 
 def rgb(c, default):
-    return tuple(int(v) for v in c) if c else default
+    """A colour as the director may write it: [r,g,b], "#rrggbb" or "#rgb". Anything else gives the default."""
+    if not c:
+        return default
+    try:
+        if isinstance(c, str):
+            h = c.strip().lstrip("#")
+            if len(h) == 3:
+                h = "".join(ch * 2 for ch in h)
+            return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) if len(h) == 6 else default
+        return tuple(max(0, min(255, int(v))) for v in c)
+    except (TypeError, ValueError):
+        return default
 
 
 def validate_scene(sc):
