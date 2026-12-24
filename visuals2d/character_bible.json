@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "character_id": "channel_host",
+  "display_name": "Recurring Channel Host",
+  "status": "reference_sheet_required",
+  "identity_lock": {
+    "must_remain_consistent": [
+      "face shape and facial feature spacing",
+      "hair silhouette and colour",
+      "skin tone",
+      "body proportions and height",
+      "clothing silhouette and colours",
+      "line weight and illustration finish"
+    ],
+    "forbidden_changes": [
+      "new outfit without an approved costume variant",
+      "different face design between shots",
+      "photorealistic host in a 2D episode",
+      "unapproved accessories",
+      "age or body-proportion drift"
+    ]
+  },
+  "art_direction": {
+    "style": "premium editorial 2D character animation",
+    "linework": "clean controlled linework with deliberate variable weight",
+    "shading": "soft cel shading with directional light and contact shadows",
+    "palette": "limited stable palette; episode environments may vary",
+    "backgrounds": "illustrated story-specific environments with foreground, midground and background depth",
+    "avoid": [
+      "flat icon-only scenes",
+      "emoji-like faces",
+      "generic presentation cards",
+      "random decorative floating icons",
+      "unmotivated camera zooms"
+    ]
+  },
+  "required_model_sheet_views": [
+    "front",
+    "three_quarter",
+    "profile",
+    "back"
+  ],
+  "required_expressions": [
+    "neutral",
+    "curious",
+    "skeptical",
+    "surprised",
+    "worried",
+    "excited",
+    "serious",
+    "empathetic"
+  ],
+  "required_visemes": [
+    "rest",
+    "A",
+    "E",
+    "I",
+    "O",
+    "U",
+    "M_B_P",
+    "F_V",
+    "L",
+    "TH",
+    "S_Z"
+  ],
+  "required_body_actions": [
+    "idle_breath",
+    "blink",
+    "look_left",
+    "look_right",
+    "head_turn",
+    "explain",
+    "point",
+    "open_hand",
+    "lean_forward",
+    "react",
+    "walk"
+  ],
+  "continuity_policy": {
+    "use_canonical_reference_for_every_generated_host_asset": true,
+    "text_only_host_generation_allowed": false,
+    "reject_if_identity_similarity_is_uncertain": true,
+    "human_approval_required_for_canonical_model_sheet": true
+  }
+}

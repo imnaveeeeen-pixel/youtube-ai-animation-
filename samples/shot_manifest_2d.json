@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "episode_id": "proof_of_concept",
+  "character_reference": "assets/characters/channel_host/model_sheet.png",
+  "shots": [
+    {
+      "shot_id": "shot_001",
+      "narration": "Imagine a city that never sleeps.",
+      "purpose": "hook",
+      "visual_description": "A sweeping illustrated night city with layered rooftops, warm apartment windows and a moving train in the foreground. The host stands in the lower-right foreground, looking toward the city with a curious expression.",
+      "composition": {"framing": "extreme_wide", "subject_position": "right_third", "depth": "foreground_midground_background"},
+      "camera": {"move": "push_in", "motivation": "reveal the scale of the city"},
+      "duration_seconds": 5.5,
+      "layers": [
+        {"type": "background", "asset": "assets/episodes/proof/city_skyline.png"},
+        {"type": "midground", "asset": "assets/episodes/proof/city_buildings.png"},
+        {"type": "foreground", "asset": "assets/episodes/proof/train_foreground.png"},
+        {"type": "character", "asset": "assets/characters/channel_host/poses/three_quarter_idle.png"}
+      ],
+      "host": {
+        "character_id": "channel_host",
+        "reference_asset": "assets/characters/channel_host/model_sheet.png",
+        "expression": "curious",
+        "action": "turn_head_toward_city",
+        "gaze": "left"
+      },
+      "asset_provenance": [
+        {"asset_id": "city_skyline", "source": "AI-generated original illustration; prompt and reference metadata stored with episode assets"}
+      ]
+    },
+    {
+      "shot_id": "shot_002",
+      "narration": "But beneath those lights, an entire hidden system is working.",
+      "purpose": "reveal",
+      "visual_description": "Cut below street level into a detailed underground transit control room. Animated route lines travel across a large wall map while the host appears in a small over-shoulder reaction shot, serious and focused.",
+      "composition": {"framing": "wide", "subject_position": "map_center", "depth": "foreground_midground_background"},
+      "camera": {"move": "pan_right", "motivation": "follow the illuminated route lines"},
+      "duration_seconds": 6.0,
+      "layers": [
+        {"type": "background", "asset": "assets/episodes/proof/control_room_background.png"},
+        {"type": "midground", "asset": "assets/episodes/proof/transit_map.png"},
+        {"type": "effects", "asset": "assets/episodes/proof/animated_route_overlay.json"},
+        {"type": "character", "asset": "assets/characters/channel_host/poses/over_shoulder.png"}
+      ],
+      "host": {
+        "character_id": "channel_host",
+        "reference_asset": "assets/characters/channel_host/model_sheet.png",
+        "expression": "serious",
+        "action": "lean_forward_and_point",
+        "gaze": "right"
+      },
+      "asset_provenance": [
+        {"asset_id": "control_room_background", "source": "AI-generated original illustration; prompt and reference metadata stored with episode assets"}
+      ]
+    }
+  ]
+}

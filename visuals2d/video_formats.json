@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "shorts": {
+    "name": "YouTube Shorts",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "aspect_ratio": "9:16",
+    "max_duration_seconds": 24.9,
+    "target_duration_seconds": 22,
+    "shot_duration_seconds": {"min": 1.5, "max": 4.0, "target": 2.8},
+    "target_shot_count": {"min": 6, "max": 10},
+    "target_narration_words": {"min": 38, "max": 52},
+    "safe_area": {"top": 180, "bottom": 260, "left": 90, "right": 90}
+  },
+  "longform": {
+    "name": "8-minute documentary",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "aspect_ratio": "16:9",
+    "target_duration_seconds": 480,
+    "duration_tolerance_seconds": 15,
+    "shot_duration_seconds": {"min": 3.0, "max": 9.0, "target": 5.5},
+    "target_shot_count": {"min": 60, "max": 90},
+    "target_narration_words": {"min": 1000, "max": 1200}
+  },
+  "shared_visual_system": {
+    "style": "premium 2D illustrated animation",
+    "recurring_character_id": "channel_host",
+    "host_reference_required": true,
+    "generate_unique_scene_artwork": true,
+    "allow_icon_only_scenes": false,
+    "allow_static_slideshow": false,
+    "human_approval_before_publication": true
+  }
+}
