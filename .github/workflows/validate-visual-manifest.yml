@@ -1,0 +1,30 @@
+name: validate-visual-manifest
+on:
+  push:
+    branches:
+      - feature/high-end-2d-recurring-character
+    paths:
+      - "visuals2d/**"
+      - "tests/test_visual_manifest.py"
+      - "samples/shot_manifest_2d.json"
+      - ".github/workflows/validate-visual-manifest.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "visuals2d/**"
+      - "tests/test_visual_manifest.py"
+      - "samples/shot_manifest_2d.json"
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run manifest unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate example episode manifest
+        run: python -m visuals2d.manifest samples/shot_manifest_2d.json
