@@ -1,9 +1,9 @@
 name: india-shorts
 on:
   schedule:
-    - cron: "0 23 * * *"   # morning Short
+    - cron: "0 23 * * *"   # morning run (4:30 AM IST): goes public 8 AM IST
     - cron: "30 0 * * *"   # backup
-    - cron: "0 12 * * *"   # evening Short
+    - cron: "0 12 * * *"   # evening run (5:30 PM IST): goes public 9 PM IST
     - cron: "30 13 * * *"   # backup
   workflow_dispatch:
     inputs:
@@ -50,8 +50,8 @@ jobs:
             echo "Setup not finished, skipping."
             exit 0
           fi
-          # Make the evening Short in the same run as the morning one: it is uploaded private and scheduled for 7 PM New York,
-          # so it no longer depends on GitHub starting a second scheduled run later in the day.
+          # Each run makes one Short, uploads it private and schedules it on India time: 8 AM IST (morning run) or 9 PM IST (evening run),
+          # so it goes public on its own at the Indian slot after you have had at least an hour to check it.
           r1=0; r2=0
           python pipeline.py || r1=$?
           exit $(( r1 || r2 ))

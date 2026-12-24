@@ -40,7 +40,7 @@ NICHES = {  # one entry per channel. hours = (morning Short, evening Short, long
                tags="#AI #AInews #ArtificialIntelligence"),
     "markets": dict(voice="am_michael", hours=(18, 18, 18), days=(), cat="27", query="stock market today",
                     tags="#StockMarket #Finance"),
-    "india": dict(voice="bm_george", hours=(7, 20, 19), days=(0, 2, 5), cat="27", query="share market india",
+    "india": dict(voice="bm_george", hours=(8, 21, 19), days=(0, 2, 5), cat="27", query="share market india",
                   tz="Asia/Kolkata", region="IN", lang="en-IN", label="MONEY", market="India",
                   tags="#PersonalFinance #StockMarket #Nifty #SIP #India",
                   feeds=["https://www.rbi.org.in/pressreleases_rss.xml", "https://www.sebi.gov.in/sebirss.xml",
@@ -94,13 +94,37 @@ if TRACK == "markets":
         "https://feeds.marketwatch.com/marketwatch/topstories",
     ]
 VOICE = os.getenv("VOICE") or NICHE["voice"]
-MODELS = [os.getenv("GEMINI_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest"]  # different models fail at different times
+# Every channel has its OWN ordered model list (plus its own API key), so one channel's traffic or an overloaded model never starves another channel.
+# A name Google does not know simply fails fast and the next model is tried. Override per channel: GEMINI_MODELS_INDIA="a,b,c"
+TRACK_MODELS = {"ai": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"],
+                "india": ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"],
+                "markets": ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"],
+                "crime": ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"],
+                "history": ["gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"],
+                "space": ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"]}
+MODELS = ([m.strip() for m in (os.getenv("GEMINI_MODELS_" + TRACK.upper()) or "").split(",") if m.strip()]
+          or ([os.getenv("GEMINI_MODEL")] if os.getenv("GEMINI_MODEL") else []) + TRACK_MODELS.get(TRACK, TRACK_MODELS["ai"]))
 FORMAT = os.getenv("FORMAT") or "short"
 MODE = os.getenv("MODE") or ""  # "breaking" = a Short about a story that just broke out; "evergreen" = a search-friendly explainer
 BREAKING_MIN = int(os.getenv("BREAKING_MIN") or 120)  # buzz score a story needs (3 outlets, or 120 Hacker News points)
 QUESTION = ""
 BLONG = MODE == "breaking" and FORMAT == "long"  # the detailed 3-minute video about a breaking story
 FALLBACK_UTC = {"short": 99, "long": 99}  # off: breakout Shorts are extra, only for real breakouts (never a filler to reach a quota)  # if nothing broke out by then, cover the day's top story anyway so the channel never goes quiet
+EVERGREEN_INDIA = [  # evergreen questions Indians search for (explained facts, never advice)
+    {"q": "SIP vs FD: what is the difference?", "kw": ["sip", "fd", "fixed deposit", "mutual fund", "interest", "returns"]},
+    {"q": "How does the repo rate change your home loan EMI?", "kw": ["repo", "rbi", "emi", "loan", "rate", "home loan"]},
+    {"q": "How is income tax calculated in India?", "kw": ["tax", "income tax", "itr", "slab", "regime", "deduction"]},
+    {"q": "What is GST and how does it affect what you pay?", "kw": ["gst", "tax", "council", "rate", "invoice"]},
+    {"q": "How do UPI payments work?", "kw": ["upi", "npci", "payment", "digital", "qr", "transaction"]},
+    {"q": "What is a CIBIL score and how does it work?", "kw": ["cibil", "credit score", "credit", "loan", "card"]},
+    {"q": "Why do gold prices change in India?", "kw": ["gold", "silver", "price", "bullion", "import duty"]},
+    {"q": "What are Sensex and Nifty, and why do they move?", "kw": ["sensex", "nifty", "market", "index", "stocks", "fii"]},
+    {"q": "What does inflation mean for your monthly budget?", "kw": ["inflation", "cpi", "prices", "food", "rbi"]},
+    {"q": "How does the stock market work in India?", "kw": ["sebi", "nse", "bse", "demat", "ipo", "stocks"]},
+    {"q": "What is a mutual fund and how does it work?", "kw": ["mutual fund", "amfi", "nav", "sip", "equity", "debt fund"]},
+    {"q": "How do bank deposits stay safe in India?", "kw": ["dicgc", "deposit", "bank", "insurance", "rbi"]},
+]
+
 EVERGREEN = [  # real questions people search for; each becomes one explainer built from recent reporting
     {"q": "Will AI take your job?", "kw": ["jobs", "layoff", "workers", "employment", "automation", "hiring"]},
     {"q": "What is an AI agent and how does it work?", "kw": ["agent", "agents", "autonomous", "assistant"]},
@@ -142,7 +166,7 @@ def retry(fn, tries=3, wait=20):
             print(f"attempt {n}/{tries} failed: {type(e).__name__}: {e}")
             if n == tries:
                 raise
-            time.sleep(wait * n)
+            time.sleep(min(wait * n, 45))  # long waits made an overloaded-Gemini day take half an hour
 
 
 def load_history():
@@ -416,6 +440,8 @@ def research(history):
     return trends, winners
 
 
+FMT_SHORT_AI = os.getenv("TRACK", "ai") == "ai"  # the US channel's Shorts are written at about 18 seconds
+
 # ---------- script ----------
 PROMPT = """You write one YouTube Short about ONE AI news story for a US audience.
 Pick the story from SOURCES that most affects ordinary people's jobs, money, phones,
@@ -427,8 +453,9 @@ do not copy sentences; no invented numbers, no fear-mongering, no promise the vi
 does not keep. American English.
 Write like an upbeat friend talking to one person: use "you", contractions, vivid verbs.
 WHAT WORKS ON OUR CHANNEL (from our analytics): (1) a person in conflict with a company (quits, sues, warns, leaks) and (2) "you can now do X" launches of a feature a viewer can use; viewers are working adults, so stress what it means for their job, phone, money or privacy; name the product or company in the title so search finds it. Most viewers swipe away in the first two seconds: hook must open with the surprise or a question, never with a company name or a setup.
-SHORT AND FAST: the whole Short must run about 25 seconds, so the total is about 65 words. hook: at most 9 words, concrete, spoken first; it must open a question or a surprise that is only answered at the very end. body: 38-48 words (count them, never fewer than 35), very short sentences, no filler:
-what happened, why it matters to the viewer. closer: at most 13 words: first the payoff that answers the hook (a last twist), then ask for the viewer's opinion in ONE
+VIRAL RULES (our 10 public Shorts: the best got 772, 644, 546 and 445 views, the worst 25 to 62): CHOOSE by this ladder and take the highest rung that has a story: (1) a named person hurt by AI, or a named person who quits, sues, leaks or warns; (2) something that changes the viewer's own money, job, school, phone or privacy THIS week; (3) a "you can now do X" feature a viewer can try today; (4) a big claim, only if a number or a name makes it concrete. Skip pure company, policy or earnings stories with no person or personal stake. TITLE: "who + what happened + what it means for you", 45-65 chars, one named subject, one concrete detail (a number, a place, a person). Never use the words bombshell, shocking, game-changer, insane, secret, or "you won't believe". The first spoken words are the viewer's stake or the person ("Your..." / "A teenager..." / "An engineer..."), never a company name. Every sentence adds one new fact; cut anything that could be removed. The final line names a side the viewer can argue ("Team A or Team B?") so comments pour in.
+SHORT AND FAST: our viewers swipe away too early (only 33-46% stay), so the whole Short must run about 18 seconds, so the total is about 48 words. hook: at most 8 words, concrete, spoken first; it must open a question or a surprise that is only answered at the very end. body: 26-32 words (count them, never fewer than 24), very short sentences, no filler, one idea, the single most important fact first:
+what happened, why it matters to the viewer. closer: at most 12 words: first the payoff that answers the hook (a last twist), then ask for the viewer's opinion in ONE
 specific question ("Smart move or scary?"), tell them to comment it, and like and subscribe. The last words should flow back into the hook so the Short loops.
 MOOD is how the presenter reacts to this news: one of excited, shocked, worried, angry, thinking, happy, sad, neutral.
 thumb_main: the ONE thing this is about, 1-3 words, printed huge on the cover (a company, product or person, or a striking claim); thumb_sub: 2-4 words on why it matters.
@@ -580,7 +607,7 @@ def money_prompt():
         return text
     return (text.replace("US stock market or finance story\nto a beginner in the US", "Indian share market, economy or personal finance story\nto a beginner in India")
             .replace("American English, friendly, use \"you\".",
-                     "Simple, clear Indian English, friendly, use \"you\". Write money in rupees (\u20b9) and use lakh and crore the way Indians say them, but only numbers that are in the source. "
+                     "Simple, clear Indian English, friendly, use \"you\". Short sentences of at most 14 words, everyday words an Indian viewer says (paisa, salary, EMI, kharcha-style plain talk is fine in English letters only when it is a common word), no idioms, no British or American slang. Write money in rupees (\u20b9) and use lakh and crore the way Indians say them, but only numbers that are in the source. "
                      "Link it to everyday life in India (salary, EMI, FD, SIP, UPI, gold, petrol, rent, GST) when the source supports it. "
                      "Winning pattern: a real RBI, SEBI, bank or government decision that changes what an ordinary person pays or earns, told as a story with one clear 'what it means for you'. "
                      "No stock tips, no 'buy' or 'sell' language, no predictions: if you cannot say it without advice, pick another story.")
@@ -636,6 +663,9 @@ def write_script(items, trends, winners, past, model):
             else money_prompt() if TRACK in ("markets", "india") and FORMAT == "short"
             else AI_COMIC_SHORT_PROMPT if use_comic_short
             else niche_prompt(LONG_PROMPT, "long") if FORMAT == "long" else niche_prompt(PROMPT, "short"))
+    if MODE == "evergreen" and TRACK == "india":
+        base = (base.replace("for a US audience", "for an Indian audience")
+                .replace("American English, upbeat friend talking to one person:", "Simple, clear Indian English, upbeat friend talking to one person; write money in rupees and use lakh and crore the way Indians say them, but only numbers that are in the sources; no stock tips, no buy or sell language, no predictions; explain how it works, never what to buy:"))
     prompt = base.format(trends="\n".join(trends) or "none", winners="\n".join(winners) or "none",
                            past=past, sources=sources, question=QUESTION) + extra_rules() + google_focus(items)
     r = requests.post(
@@ -663,7 +693,7 @@ def check_script(script, items):
     if len(script["title"]) > 90 or len(script["hook"].split()) > 13 or len(script["closer"].split()) > 26:
         raise ValueError("title, hook or closer too long")
     words = len(script["body"].split())
-    if not 35 <= words <= 110:
+    if not (24 if FMT_SHORT_AI else 35) <= words <= 110:
         raise ValueError(f"body length out of range ({words} words)")
     if TRACK in ("markets", "india") and ADVICE.search(" ".join(str(script.get(k, "")) for k in ("title", "hook", "body", "closer", "english"))):
         raise ValueError("sounds like financial advice or a prediction")
@@ -731,7 +761,7 @@ def make_script(items, trends, winners, past):
         script = write_script(items, trends, winners, past, MODELS[next(attempt) % len(MODELS)])
         (check_long if FORMAT == "long" else check_script)(script, items)
         return script
-    return retry(once, tries=10, wait=40)
+    return retry(once, tries=10, wait=8)
 
 
 # ---------- stock photos ----------
@@ -1117,7 +1147,8 @@ def main():
         covered = history.get("evergreen_used", [])
         def covers(t):
             return [x for x in items if any(k in (x["title"] + " " + x["summary"]).lower() for k in t["kw"])]
-        pool = [t for t in EVERGREEN if t["q"] not in covered] or EVERGREEN
+        EG = EVERGREEN_INDIA if TRACK == "india" else EVERGREEN
+        pool = [t for t in EG if t["q"] not in covered] or EG
         topic = max(pool, key=lambda t: len(covers(t)))  # the question with the most relevant reporting, so sections stay on topic
         QUESTION = topic["q"]
         hits = covers(topic)
@@ -1128,6 +1159,7 @@ def main():
     global ARM
     trends, winners = research(history)
     import direct
+    direct.DEFAULT_MODELS = MODELS  # this channel's own model list for the scene director too
     direct.TREND_NOTE = "\n".join(trends[:8])
     ARM = choose_arm(history)
     print("hook style:", ARM)

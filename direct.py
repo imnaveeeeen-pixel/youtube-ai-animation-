@@ -16,10 +16,22 @@ import directed2d as D
 BATCH = 12
 TREND_NOTE = ""  # set by the pipeline from the YouTube trending research
 LAST_REPORT = {}
+DEFAULT_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"]  # the pipeline replaces this with the channel's own list
+
+
+def _catalog():
+    import toolbox as TB
+    return TB.catalog_text()
+
 SHORT_RE = re.compile(r"[.!?]['\")]*$")
 
-TOOLBOX = """TOOLBOX (the only things the renderer can draw; everything else is invalid):
-backdrop.kind: room | outdoor | city | tech | stage | plain | black      (optional backdrop.wall / floor / top / bottom as [r,g,b])
+def PHOTOS_ON():
+    """Real stock photos in the scenes. Off for the US AI channel (props only); DIRECTOR_PHOTOS=1 or 0 overrides."""
+    return os.getenv("DIRECTOR_PHOTOS", "0" if os.getenv("TRACK", "ai") == "ai" else "1") == "1"
+
+
+TOOLBOX = ("""TOOLBOX (the only things the renderer can draw; everything else is invalid):
+backdrop.kind: __ROOMS__ (pick the place the words happen in, never a generic one when a specific one exists) (optional backdrop.wall / floor / top / bottom as [r,g,b])
 camera.move: push | pull | pan_left | pan_right | still
 Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or rests; "at" 0..1 = when in the scene it appears; at most 9 elements):
  person   {who:"host"|"boss"|"dev"|"lead"|"exec"|"doc", x, y, scale, pose:"stand|explain|point|cheer|cheeks|chin|hips|type|give|shrug", face:"flat|smile|laugh|frown|worry|angry|shock", look:"left|right", speaker:true}
@@ -33,7 +45,19 @@ Elements (x,y are fractions of the frame, 0..1; y is where the thing STANDS or r
  crowd    {x, y, count, face, scale}  |  desk {x, y, w}  |  rack {x, y, scale}  |  coins {x, y, scale}  |  skyline {x, y, scale}
  quote    {x, y, w, size, text, tx, ty}  a speech bubble pointing at (tx, ty)
  photo    {x, y, w, h, tilt, q:"2-4 word stock-photo search"}  a REAL PHOTO taped into the scene (x,y = centre). Use it in most scenes for the real thing the words talk about (a place, object, situation), literal and concrete, never a famous person, brand or text. In a Short: w 250-300, h 320-380 at x 0.5-0.75 / y 0.32-0.42, beside the host, tilt -4..4. In wide: w 380, h 280.
- bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}"""
+ bar_race {x, y, items:[[name,0..1],...]}  |  progress {x, y, w, value:0..1, text}
+ prop     {name, x, y, scale, color:[r,g,b], flip:true, text}  one of the PROP NAMES below, standing on y. The best way to show a thing: pick the prop whose name is closest to the noun/verb in the words (a drone, a courthouse, a syringe, a self_driving_car...). Prefer a prop over a generic icon.
+ pile     {name, n:2..12, x, y, scale}  n copies of one prop (a stack of coins, a row of cars, many servers, many bugs)
+ VARIETY RULES: the PROP NAMES list is your full vocabulary (over 600 props and 65 rooms): scan ALL categories for every scene, including the unusual ones (ai_tech, ai_concepts, politics, economy, daily_life, landmarks, world_events). Do not default to the same few props. Inside one video use no prop in more than 2 scenes and no room in more than 2 scenes; aim for 8+ different props per Short. A specific prop beats a generic one (tariff_tag, not a coin pile, for a tariff; eviction_notice, not a paper, for a landlord).
+ PROP MATCHING RULES (accuracy matters more than variety):
+   1. For EVERY concrete noun or action in the words of the scene (a company's product, a place, a tool, money, a vehicle, a body part, a document), look through the PROP NAMES list and the keywords after each name, and pick the prop whose meaning is the closest match. Read the whole list before choosing; never settle on the first prop that loosely fits.
+   2. Match meaning, not sound: "bank run" = bank, "model training" = gpu_card or data_center, "layoffs" = office_tower with an empty briefcase, not a random shape. If two props fit, use both (one prop, one pile).
+   3. Never use a prop only because it looks nice. If nothing in the list fits the noun, use a sketch, or a screen with the word on it. Never a wrong prop.
+   4. Pick the backdrop room the same way: the room where the sentence happens, not a generic one.
+   5. Put the matched prop next to the host, big enough to read (scale 0.9 to 1.3), and use the "text" field to label it when the prop alone could be misread.
+ sketch   {x, y, scale, shapes:[...]}  ONLY when no prop name fits: draw the object yourself in a -1..1 box (y down), at most 24 shapes: ["r",x0,y0,x1,y1,fill,round] ["e",cx,cy,rx,ry,fill] ["p",[[x,y],...],fill] ["l",[[x,y],...],width,colour] ["a",cx,cy,rx,ry,a0,a1,width,colour] ["t",x,y,"text",size,colour]. Colours: "A" main, k ink, w white, g/G greys, y yellow, r red, R dark red, o orange, b/B blue, c cyan, m/M green, p pink, u purple, n/N brown, s skin, d dark.
+PROP NAMES by category:
+""" + _catalog()).replace("__ROOMS__", " | ".join(D.BACKDROPS))
 
 RULES = """You are the DIRECTOR of a hit 2D cartoon news channel. For EACH narration chunk, design the picture a great animator would draw for exactly those words.
 - One permanent main character: the HOST (who:"host"), the narrator. In almost every scene he appears with "speaker":true (exactly one speaker per scene, standing at y 0.99, scale 0.9-0.95, x around 0.27, 0.5 or 0.74 so he does not cover the main picture).
@@ -129,7 +153,10 @@ def rule_scene(c, n, portrait):
         els.append({"type": "screen", "kind": "number", "x": side, "y": 0.5, "w": 230, "h": 150, "text": num.upper(), "text2": (names[0] if names else "").upper()[:20], "at": 0.2})
     elif names:
         els.append({"type": "sign", "x": side, "y": 0.5, "w": 200, "size": max(20, min(34, int(300 / max(len(names[0]), 1)))), "text": names[0].upper(), "at": 0.1})
-    if icons:
+    kw = next((D.TB.KEYWORDS[w] for w in re.findall(r"[a-z]{3,}", low) if w in D.TB.KEYWORDS), None)
+    if kw:
+        els.append({"type": "prop", "name": kw, "x": side, "y": 0.42, "scale": 1.0, "at": 0.3})
+    elif icons:
         els.append({"type": "icon", "name": icons[0], "x": side, "y": 0.22, "r": 62, "at": 0.35})
     if len(icons) > 1:
         els.append({"type": "icon", "name": icons[1], "x": 0.5 if host_x != 0.5 else 0.2, "y": 0.14, "r": 40, "at": 0.55})
@@ -137,15 +164,23 @@ def rule_scene(c, n, portrait):
         els.append({"type": "robot", "x": side, "y": 0.52, "scale": 0.6, "at": 0.25})
     if len(els) == 1:
         els.append({"type": "icon", "name": "lightbulb", "x": side, "y": 0.3, "r": 70, "at": 0.2})
-    return {"scene_id": f"scene_{n:03d}", "backdrop": {"kind": backs[n % len(backs)]}, "camera": {"move": ["push", "pull", "pan_left", "pan_right", "push"][n % 5]}, "elements": els}
+    return {"scene_id": f"scene_{n:03d}", "backdrop": {"kind": next((D.TB.rooms.WORDS[w] for w in re.findall(r"[a-z]{3,}", low) if w in D.TB.rooms.WORDS), backs[n % len(backs)])}, "camera": {"move": ["push", "pull", "pan_left", "pan_right", "push"][n % 5]}, "elements": els}
 
 
 
 # ---------------- repair: the AI sometimes writes sloppy plans (wrong keys, numbers as text); fix what is fixable ----------------
 ALIAS = {"text": "label", "speech_bubble": "quote", "bubble": "quote", "character": "person", "host": "person", "human": "person", "card": "text_card",
-         "textcard": "text_card", "monitor": "screen", "chart": "screen", "number": "screen", "browser": "screen", "chat": "screen", "signpost": "sign"}
-NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "value")
+         "textcard": "text_card", "object": "prop", "item": "prop", "thing": "prop", "drawing": "sketch", "props": "pile", "monitor": "screen", "chart": "screen", "number": "screen", "browser": "screen", "chat": "screen", "signpost": "sign"}
+NUM = ("x", "y", "w", "h", "r", "size", "scale", "at", "tx", "ty", "count", "value", "n")
 STR = ("text", "text2", "name")
+
+
+def _toolbox():
+    if PHOTOS_ON():
+        return TOOLBOX
+    keep = [l for l in TOOLBOX.split("\n") if not l.lstrip().startswith("photo ")]
+    return "\n".join(keep) + ("\n NO PHOTOS in this channel: tell every scene with PROPS. Use 2 or 3 matched props per scene (scale 1.0 to 1.5), a piles of "
+                              "items when the words are about amounts, a room backdrop that fits, and a sketch when no prop fits. Never type photo.")
 
 
 def repair_scene(sc, n=0, portrait=True):
@@ -153,7 +188,7 @@ def repair_scene(sc, n=0, portrait=True):
     sc["scene_id"] = sc.get("scene_id") or f"scene_{n:03d}"
     bd = sc.get("backdrop") if isinstance(sc.get("backdrop"), dict) else {}
     if bd.get("kind") not in D.BACKDROPS:
-        bd = {"kind": "room"}
+        bd = dict(bd, kind=D.TB.rooms.resolve_room(bd.get("kind")) or "room")
     sc["backdrop"] = bd
     cam = sc.get("camera") if isinstance(sc.get("camera"), dict) else {}
     sc["camera"] = {"move": cam.get("move") if cam.get("move") in D.MOVES else "still"}
@@ -196,7 +231,18 @@ def repair_scene(sc, n=0, portrait=True):
             if k in e:
                 e[k] = str(e[k])[:60]
         if t == "icon" and e.get("name") not in D.ICONS:
-            e["name"] = "star"
+            e["name"] = D.TB.resolve(e.get("name")) if e.get("name") else "star"
+            e["type"], t = "prop", "prop"
+        if t in ("prop", "pile"):
+            e["name"] = D.TB.resolve(e.get("name"))
+            if "r" in e and e["r"] > 400:
+                del e["r"]
+        if t == "pile":
+            e["n"] = max(2, min(12, int(e.get("n", e.get("count", 4)))))
+        if t == "sketch":
+            e["shapes"] = D.TB.clean_sketch(e.get("shapes"))
+            if not e["shapes"]:
+                continue
         if t == "screen" and e.get("kind", "browser") not in D.SCREEN_KINDS:
             e["kind"] = "text"
         if t == "person":
@@ -215,7 +261,7 @@ def _prompt(batch, context, portrait, title, trend_note, prev):
     fmt = ("VERTICAL 9:16 phone video. Design space is about 540 wide x 960 tall units. Screens are about 200-260 wide; keep x between 0.15 and 0.85; things must not overlap the host."
            if portrait else "WIDE 16:9 video. Design space is 1280 wide x 720 tall units. There is lots of horizontal room: screens 300-420 wide, signs 220-300 wide, text sizes 40-70; use the whole width.")
     lines = "\n".join(f'{c["i"]}: "{c["text"]}"  ({c["end"] - c["start"]:.1f}s)' for c in batch)
-    return (f"{RULES}\n\n{TOOLBOX}\n\nFORMAT: {fmt}\n\nVIDEO TITLE: {title}\nWHAT IS TRENDING IN THIS NICHE RIGHT NOW (match this energy, never copy):\n{trend_note or '-'}\n"
+    return (f"{RULES}\n\n{_toolbox()}\n\nFORMAT: {fmt}\n\nVIDEO TITLE: {title}\nWHAT IS TRENDING IN THIS NICHE RIGHT NOW (match this energy, never copy):\n{trend_note or '-'}\n"
             f"STORY CONTEXT: {context[:700]}\nPREVIOUS SCENES (do not repeat their look): {prev or 'none'}\n\n"
             f"NARRATION CHUNKS (draw each one; keep the numbers/names exactly as written):\n{lines}\n\n"
             'Return JSON only: {"scenes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}, ...]} with one scene for every chunk above.')
@@ -232,9 +278,9 @@ def audit_prompt(batch, got, portrait):
             bits = [e.get("type", "")] + [str(e[k]) for k in ("name", "kind", "who", "pose", "face", "text", "text2") if e.get(k)]
             pic.append(" ".join(bits))
         rows.append(f'{c["i"]}: NARRATION "{c["text"]}" | PICTURE: ' + "; ".join(pic))
-    return (f"{RULES}\n\n{TOOLBOX}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
+    return (f"{RULES}\n\n{_toolbox()}\n\nYou are the QUALITY CHECKER. Below, each narration chunk is followed by what the picture shows. "
             "A scene PASSES only if a viewer with the sound off would understand the main person, object, number or action in the words from the picture alone. "
-            "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. "
+            "Generic filler (a lightbulb, a question mark, a random text card) does NOT pass unless the words are about that. ""For each scene, name the main noun or action in the words, then check that a prop or room for THAT noun is on screen; a prop that does not match the words (a coin pile when the words are about a lawsuit, a lightbulb for anything) FAILS. Redraw failing scenes with the best-matching prop from the full PROP NAMES list (search every category, including ai_tech, ai_concepts, politics, economy, daily_life, landmarks, world_events), and a fitting room. "
             'For every scene that does not pass, return a better full scene for the same chunk in the same JSON format. '
             'Return JSON only: {"fixes":[{"i":<chunk number>,"backdrop":{"kind":"..."},"camera":{"move":"..."},"elements":[...]}]}; use {"fixes":[]} if all pass.\n\n' + "\n".join(rows))
 
@@ -269,7 +315,7 @@ def plan_scenes(words, total, long, title="", context="", trend_note="", models=
     """Returns (list of validated plan scenes aligned to chunks, report dict)."""
     portrait = (not long) if portrait is None else portrait
     cs = chunks(words, total, long)
-    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    models = models or DEFAULT_MODELS
     plans, report = {}, {"scenes": len(cs), "ai": 0, "rule_based": 0, "errors": []}
     prev = ""
     use_ai = bool(os.getenv("GEMINI_API_KEY")) and os.getenv("DIRECTOR", "ai") != "rules"
@@ -338,7 +384,13 @@ def frames(words, levels, total, W, H, fps, title="", context="", trend_note="",
             report["rule_based"] += 1
     if report["scenes"] and report["rule_based"] > 0.4 * report["scenes"] and os.getenv("DIRECTOR", "ai") != "rules":
         raise RuntimeError(f"the AI director failed on {report['rule_based']} of {report['scenes']} scenes: {report['errors'][:3]}")
-    if os.getenv("DIRECTOR_PHOTOS", "1") == "1":
+    _used = [e.get("name") for sc in plans for e in sc.get("elements", []) if e.get("type") in ("prop", "pile") and e.get("name")]
+    _rooms = [sc.get("backdrop", {}).get("kind") if isinstance(sc.get("backdrop"), dict) else sc.get("backdrop") for sc in plans]
+    print(f"TOOLBOX USE: {len(set(_used))} different props in {len(_used)} placements, {len(set(_rooms))} different rooms in {len(_rooms)} scenes")
+    if not PHOTOS_ON():
+        for sc in plans:
+            sc["elements"] = [x for x in sc.get("elements", []) if x.get("type") != "photo"] or sc.get("elements", [])
+    if PHOTOS_ON():
         _attach_photos(plans, cs, title, context, models)
     rends = [D.SceneRenderer(sc, W, H) for sc in plans]
     for r, c in zip(rends, cs):  # build the first picture of each scene now: a drawing bug shows up before ffmpeg starts
@@ -351,7 +403,7 @@ def _attach_photos(plans, cs, title, context, models):
     on the side away from the host, drawn BEHIND the other elements. A failed search leaves the drawn scene as it was."""
     import stockscenes as K
     K.CACHE.mkdir(parents=True, exist_ok=True)
-    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    models = models or DEFAULT_MODELS
     qs = {}
     for _try in range(1):  # Gemini is often overloaded: retry before settling for weak word-picking queries
         qs = K.queries([{"i": i, "text": c["text"]} for i, c in enumerate(cs)], title, context, _gemini, models)
@@ -384,7 +436,7 @@ def _attach_photos(plans, cs, title, context, models):
 
 def _stock_frames(words, levels, total, W, H, fps, title, context, models):
     import stockscenes as K
-    models = models or ["gemini-flash-latest", "gemini-flash-lite-latest"]
+    models = models or DEFAULT_MODELS
     gs = K.group(chunks(words, total, False))
     qs = K.queries(gs, title, context, _gemini, models)
     got = K.photos(gs, qs)

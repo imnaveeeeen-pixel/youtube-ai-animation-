@@ -86,13 +86,18 @@ def fetch(query, used, dest):
                 os.environ["PEXELS_REJECTED"] = "1"
     if not found and pixabay:
         print("trying Pixabay:", query)
-        try:
-            r = requests.get("https://pixabay.com/api/", timeout=30, params={"key": pixabay, "q": query, "image_type": "photo", "safesearch": "true",
-                                                                             "per_page": 12, "orientation": "vertical", "min_width": 900})
-            r.raise_for_status()
-            found = [("x%s" % x["id"], x["largeImageURL"]) for x in r.json().get("hits", [])]
-        except Exception as e:
-            print("Pixabay failed:", query, type(e).__name__)
+        for floor in (1400, 1000, 0):  # best quality first: tall, sharp photos; relax only if nothing comes back
+            try:
+                r = requests.get("https://pixabay.com/api/", timeout=30, params={"key": pixabay, "q": query, "image_type": "photo", "safesearch": "true",
+                                                                                 "per_page": 20, "orientation": "vertical", "min_height": floor, "order": "popular"})
+                r.raise_for_status()
+                hits = sorted(r.json().get("hits", []), key=lambda x: x.get("imageHeight", 0), reverse=True)
+                found = [("x%s" % x["id"], x.get("fullHDURL") or x["largeImageURL"]) for x in hits]  # full-HD copy when the key allows it
+            except Exception as e:
+                print("Pixabay failed:", query, type(e).__name__)
+                break
+            if found:
+                break
     for pid, url in found:
         if pid in used:
             continue
@@ -102,6 +107,9 @@ def fetch(query, used, dest):
             dest.write_bytes(d.content)
             with Image.open(dest) as im:
                 im.verify()
+            with Image.open(dest) as im:
+                if max(im.size) < 1000:  # too small: it would look soft on a 1080p video
+                    continue
             used.add(pid)
             return str(dest)
         except Exception:

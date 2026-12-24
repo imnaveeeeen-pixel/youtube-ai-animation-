@@ -2,6 +2,10 @@ name: india-long
 on:
   # schedule paused: the weekly long video is now the evergreen explainer (ai-evergreen.yml). Run by hand for a news roundup.
   workflow_dispatch:
+    inputs:
+      mode:
+        description: evergreen = search-friendly explainer (blank = news roundup)
+        required: false
 permissions:
   contents: write
 concurrency: india-channel
@@ -43,6 +47,7 @@ jobs:
         env:
           TRACK: india
           FORMAT: long
+          MODE: ${{ inputs.mode }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_INDIA || secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}

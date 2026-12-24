@@ -10,12 +10,14 @@ from functools import lru_cache
 from PIL import Image, ImageDraw
 
 import scenes as S
+import toolbox as TB
 from scenes import INK, Pen, hand_font
 
-BACKDROPS = ("room", "outdoor", "city", "tech", "stage", "plain", "black")
+BASIC_BACKDROPS = ("room", "outdoor", "city", "tech", "stage", "plain", "black")
+BACKDROPS = BASIC_BACKDROPS + tuple(TB.ROOMS)
 ICONS = ("warning", "lock", "shield", "gear", "globe", "document", "door", "clock", "phone", "building", "chip", "brain", "question", "check", "cross", "magnifier",
          "megaphone", "bolt", "cloud", "lightbulb", "flag", "bell", "hourglass", "pause", "calendar", "comment", "heart", "dollar", "fire", "eye", "money_bag", "scale", "rocket", "star", "arrow_up", "arrow_down")
-TYPES = ("person", "robot", "screen", "sign", "text_card", "icon", "label", "arrow", "crowd", "desk", "rack", "coins", "quote", "bar_race", "progress", "skyline", "link", "photo")
+TYPES = ("person", "robot", "screen", "sign", "text_card", "icon", "label", "arrow", "crowd", "desk", "rack", "coins", "quote", "bar_race", "progress", "skyline", "link", "photo", "prop", "sketch", "pile")
 SCREEN_KINDS = ("browser", "chat", "chart", "number", "code", "text")
 MOVES = ("push", "pull", "pan_left", "pan_right", "still")
 
@@ -54,6 +56,10 @@ def validate_scene(sc):
     for e in sc["elements"]:
         if e.get("type") not in TYPES:
             raise PlanError(f"{sc['scene_id']}: unknown element type {e.get('type')!r}")
+        if e["type"] in ("prop", "pile") and not e.get("name"):
+            raise PlanError(f"{sc['scene_id']}: {e['type']} needs a name")
+        if e["type"] == "sketch" and not TB.clean_sketch(e.get("shapes")):
+            raise PlanError(f"{sc['scene_id']}: sketch has no valid shapes")
         if e["type"] == "icon" and e.get("name") not in ICONS:
             raise PlanError(f"{sc['scene_id']}: unknown icon {e.get('name')!r}")
         if e["type"] == "screen" and e.get("kind", "browser") not in SCREEN_KINDS:
@@ -97,6 +103,9 @@ def block(pen, x, y, text, size, fill=INK, maxw=300, lead=1.18, anchor="mm"):
 def backdrop(pen, b):
     kind = b.get("kind", "room")
     DW, DH = pen.DW, pen.DH
+    if kind in TB.ROOMS:
+        TB.rooms.draw(pen, kind, b)
+        return
     wall, floor = rgb(b.get("wall"), (214, 226, 238)), rgb(b.get("floor"), (168, 140, 112))
     if kind == "room":
         S.room(pen, wall, floor, night=b.get("night", False), with_window=b.get("window", True))
@@ -333,6 +342,17 @@ def draw_element(pen, e, heads):
         hh = n * size * 1.2 + 56
         pen.rect(x - w / 2, y - hh / 2, x + w / 2, y + hh / 2, rgb(col, (12, 12, 16)), r=18, outline=(250, 250, 250) if not col else INK)
         block(pen, x, y, e.get("text", ""), size, rgb(e.get("text_color"), (255, 255, 255)), w - 50, lead=1.2)
+    elif t == "prop":
+        r = e.get("r", 70) * s * (DH / 960 if DH < 900 else 1.0) * 1.0
+        TB.prop(pen, e["name"], x, y - r * 0.9, r, col, bool(e.get("flip")))
+        if e.get("text"):
+            pen.text(x, y + r * 0.15, str(e["text"])[:18], max(18, r * 0.28), INK)
+    elif t == "sketch":
+        r = e.get("r", 80) * s
+        TB.sketch(pen, e.get("shapes"), x, y - r * 0.9, r, col)
+    elif t == "pile":
+        r = e.get("r", 50) * s
+        TB.pile(pen, e["name"], e.get("n", 4), x, y - r * 0.9, r, col)
     elif t == "icon":
         r = e.get("r", 46) * s
         icon(pen, e["name"], x, y, r, col)
@@ -423,7 +443,7 @@ def draw_scene(plan_scene, W, H, visible):
     DH = 960 if H > W else 720
     pen = Pen(W, H, DH)
     backdrop(pen, plan_scene.get("backdrop", {}))
-    pen.dark = plan_scene.get("backdrop", {}).get("kind") in ("tech", "stage", "black", "city")
+    pen.dark = plan_scene.get("backdrop", {}).get("kind") in ("tech", "stage", "black", "city", "server_room", "data_center_hall", "hacker_den", "newsroom", "tv_studio", "press_conference", "trading_floor", "gym", "space", "moon_surface", "underwater", "stage_conference", "concert", "movie_set", "street_night")
     heads = {}
     for i, e in enumerate(plan_scene["elements"]):
         if i in visible:
