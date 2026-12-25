@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "0 16 * * 5"   # the one long video a week: an evergreen explainer, public Friday 2 PM New York
     - cron: "30 17 * * 5"  # backup, skips if already done
+    - cron: "0 12 * * 5"   # early backups: GitHub sometimes drops or delays scheduled runs
+    - cron: "30 13 * * 5"
+    - cron: "0 15 * * 5"
   workflow_dispatch:
 permissions:
   contents: write
