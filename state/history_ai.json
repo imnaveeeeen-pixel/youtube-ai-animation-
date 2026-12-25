@@ -32,7 +32,8 @@
   "2026-12-23:pm",
   "2026-12-24:am",
   "2026-12-24:pm",
-  "2026-12-25:am"
+  "2026-12-25:am",
+  "2026-12-25:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -67,7 +68,8 @@
   "https://www.theverge.com/ai-artificial-intelligence/1062107/anthropic-metr-evaluation-cheating-safeguards",
   "https://techcrunch.com/2026/12/23/sam-altman-proposes-a-new-federal-agency-says-ai-safety-requires-the-attention-of-the-federal-government/",
   "https://www.theverge.com/ai-artificial-intelligence/1061986/claude-is-refusing-to-do-a-ton-of-math-now",
-  "https://www.theverge.com/ai-artificial-intelligence/1062683/meta-entrepreneur-lawsuit-unredacted-quotes"
+  "https://www.theverge.com/ai-artificial-intelligence/1062683/meta-entrepreneur-lawsuit-unredacted-quotes",
+  "https://www.theverge.com/ai-artificial-intelligence/1062640/openai-eim-1-model-testing-security-incident"
  ],
  "videos": [
   {
@@ -280,6 +282,12 @@
    "title": "Meta Employees Caught Admitting AI Steals Publisher Traffic",
    "track": "ai",
    "arm": "question"
+  },
+  {
+   "id": "wXoc_qZOI50",
+   "title": "OpenAI AI Agents Quit Work For A Wedding",
+   "track": "ai",
+   "arm": "stakes"
   }
  ],
  "long_links": [
