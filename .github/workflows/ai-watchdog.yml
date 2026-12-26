@@ -1,0 +1,129 @@
+name: ai-watchdog
+on:
+  schedule:
+    # Runs after each normal window in America/New_York (works across both EST & EDT):
+    # - 16:13 UTC (~11:13 AM EST / 12:13 PM EDT): checks AM Evergreen Short
+    # - 23:19 UTC (~6:19 PM EST / 7:19 PM EDT): checks PM News Short
+    # - 21:07 UTC Tue & Fri (~4:07 PM EST / 5:07 PM EDT): checks 6-min Evergreen Documentary
+    - cron: "13 16 * * *"
+    - cron: "19 23 * * *"
+    - cron: "7 21 * * 2,5"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  check-and-retrigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install requests
+      - name: Check missed AI slots and auto-trigger missing workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+          import requests
+
+          ET = ZoneInfo("America/New_York")
+          now_et = datetime.now(ET)
+          today = now_et.date().isoformat()
+          utc_hour = datetime.now(timezone.utc).hour
+          repo = os.environ["REPO"]
+          hdr = {
+              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          hist = json.loads(Path("state/history_ai.json").read_text(encoding="utf-8"))
+          dates = set(hist.get("dates") or [])
+
+          def active_or_recent_runs(wf_file, max_age_hours=3):
+              r = requests.get(
+                  f"https://api.github.com/repos/{repo}/actions/workflows/{wf_file}/runs",
+                  headers=hdr, params={"per_page": 10}, timeout=20,
+              )
+              r.raise_for_status()
+              runs = r.json().get("workflow_runs") or []
+              active = [x for x in runs if x.get("status") in ("queued", "in_progress", "waiting")]
+              cutoff = datetime.now(timezone.utc).timestamp() - max_age_hours * 3600
+              # Avoid double-triggering if watchdog already dispatched recently
+              recent_manual = [
+                  x for x in runs
+                  if x.get("event") == "workflow_dispatch"
+                  and datetime.fromisoformat(x["created_at"].replace("Z", "+00:00")).timestamp() >= cutoff
+              ]
+              return active, recent_manual
+
+          def dispatch(wf_file, inputs=None):
+              body = {"ref": "main"}
+              if inputs:
+                  body["inputs"] = inputs
+              r = requests.post(
+                  f"https://api.github.com/repos/{repo}/actions/workflows/{wf_file}/dispatches",
+                  headers=hdr, json=body, timeout=20,
+              )
+              if r.status_code not in (200, 201, 204):
+                  raise RuntimeError(f"dispatch {wf_file} failed: {r.status_code} {r.text[:200]}")
+              print(f"AUTO-TRIGGERED {wf_file} inputs={inputs or {}}")
+
+          print(f"Watchdog check: {now_et.isoformat()} (today={today}, utc_hour={utc_hour}, weekday={now_et.weekday()})")
+          triggered = 0
+
+          # 1) Check AM Evergreen Short (after 11 AM ET / 16:00 UTC)
+          if now_et.hour >= 11:
+              am_done = (f"{today}:am" in dates) or (today in dates)
+              if not am_done:
+                  active, recent = active_or_recent_runs("ai-shorts.yml", max_age_hours=3)
+                  if active:
+                      print("AM Short missing, but ai-shorts.yml is already running/queued — skipping.")
+                  elif recent and now_et.hour < 16:
+                      print("AM Short missing, but a manual dispatch already ran in last 3h — skipping.")
+                  elif now_et.hour < 16:
+                      dispatch("ai-shorts.yml", {"slot": "am", "short_type": "evergreen"})
+                      triggered += 1
+              else:
+                  print("AM Evergreen Short OK:", f"{today}:am")
+
+          # 2) Check PM AI News Short (after 6 PM ET / 23:00 UTC)
+          if now_et.hour >= 18:
+              pm_done = f"{today}:pm" in dates
+              if not pm_done:
+                  active, recent = active_or_recent_runs("ai-shorts.yml", max_age_hours=3)
+                  if active:
+                      print("PM Short missing, but ai-shorts.yml is already running/queued — skipping.")
+                  elif recent:
+                      print("PM Short missing, but a manual dispatch already ran in last 3h — skipping.")
+                  else:
+                      dispatch("ai-shorts.yml", {"slot": "pm", "short_type": "news"})
+                      triggered += 1
+              else:
+                  print("PM News Short OK:", f"{today}:pm")
+
+          # 3) Check Tue (1) & Fri (4) 6-min Evergreen Documentary (after 4 PM ET / 21:00 UTC)
+          if now_et.weekday() in (1, 4) and now_et.hour >= 16:
+              eg_done = f"{today}:evergreen" in dates
+              if not eg_done:
+                  active, recent = active_or_recent_runs("ai-evergreen.yml", max_age_hours=4)
+                  if active:
+                      print("Long-form missing, but ai-evergreen.yml is already running/queued — skipping.")
+                  elif recent:
+                      print("Long-form missing, but a manual dispatch already ran in last 4h — skipping.")
+                  else:
+                      dispatch("ai-evergreen.yml")
+                      triggered += 1
+              else:
+                  print("Evergreen Documentary OK:", f"{today}:evergreen")
+
+          print(f"Watchdog done. Triggered={triggered}")
+          PY
