@@ -1,18 +1,15 @@
 name: ai-shorts
 on:
   schedule:
-    # GitHub's free scheduler often skips or delays jobs, especially at the top of the hour, so there are many backups on odd minutes.
-    # Every run skips by itself if its slot is already done. The slot comes from the New York time of day (before 1 PM = the noon Short).
-    - cron: "17 11 * * *"   # noon Short, early try
-    - cron: "47 12 * * *"   # noon Short, backup
-    - cron: "13 14 * * *"   # noon Short, backup
-    - cron: "7 15 * * *"    # 10 AM New York in winter: noon Short, backup
-    - cron: "33 15 * * *"   # noon Short, last backup (a run after about 10:55 AM still gets a full hour to check)
-    - cron: "11 20 * * *"   # 7 PM Short, early try
-    - cron: "37 21 * * *"   # 7 PM Short, backup
-    - cron: "0 22 * * *"    # 5 PM New York in winter: 7 PM Short
-    - cron: "25 22 * * *"   # backup, skips if already done
-    - cron: "40 22 * * *"   # backup, skips if already done
+    # Aligned ~1-2h before go-live (12:00 PM & 7:00 PM New York ET) so YT + FB + IG publish together.
+    # Odd-minute backups ensure GitHub's free scheduler delivers both daily Shorts reliably.
+    - cron: "41 14 * * *"   # AM Evergreen Short (~9:41 AM ET winter -> ~129 min wait -> 12:00 PM ET live)
+    - cron: "7 15 * * *"    # AM backup (10:07 AM ET winter)
+    - cron: "33 15 * * *"   # AM last backup (10:33 AM ET winter)
+    - cron: "41 21 * * *"   # PM News Short (~4:41 PM ET winter -> ~129 min wait -> 7:00 PM ET live)
+    - cron: "7 22 * * *"    # PM backup (5:07 PM ET winter)
+    - cron: "29 22 * * *"   # PM backup (5:29 PM ET winter)
+    - cron: "47 22 * * *"   # PM last backup (5:47 PM ET winter)
   workflow_dispatch:
     inputs:
       slot:
@@ -117,7 +114,7 @@ jobs:
     # so a long wait never blocks the next Short or any other channel workflow.
     needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 165
     concurrency: meta-post
     steps:
       - uses: actions/checkout@v4

@@ -17,7 +17,7 @@ import requests
 
 API = "https://graph.facebook.com/v21.0"
 OUT = "meta_out"
-MAX_WAIT = 90 * 60  # never wait more than 90 minutes for the go-live time
+MAX_WAIT = 140 * 60  # matches workflow timeout (160 min) so IG/FB Story wait right until YT go-live
 
 
 def _check(r):

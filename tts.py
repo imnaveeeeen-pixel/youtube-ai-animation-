@@ -81,7 +81,7 @@ def synth(text, voice=None, rate_override=None, return_words=False):
         rate = rate_override
     spoken = prepare(text)
     last = None
-    for attempt in range(5):
+    for attempt in range(8):
         path = tempfile.mktemp(suffix=".mp3")
         try:
             bwords = asyncio.run(_stream_edge(spoken, voice, rate, pitch, path))
@@ -98,5 +98,5 @@ def synth(text, voice=None, rate_override=None, return_words=False):
             last = e
         finally:
             os.path.exists(path) and os.remove(path)
-        time.sleep(2 + attempt * 3)
-    raise RuntimeError(f"locked voice {voice} failed 5 times: {last}")
+        time.sleep(min(3 + attempt * 4, 24))
+    raise RuntimeError(f"locked voice {voice} failed 8 times: {last}")
