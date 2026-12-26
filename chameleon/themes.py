@@ -641,12 +641,12 @@ window.__seek = function(t, talk) {{
     const stage = sc.querySelector(".stage");
     if (stage) stage.style.transform = tf;
 
-    // Progressive element reveals
+    // Progressive element reveals (snappy 0.18s settle for crisp Shorts pacing)
     sc.querySelectorAll(".rv").forEach(el => {{
       const d = parseFloat(el.dataset.d || "0");
-      const k = easeOut((since - d) / 0.26);
+      const k = easeOut((since - d) / 0.18);
       el.style.opacity = k.toFixed(3);
-      el.style.transform = `translateY(${{((1 - k) * 26).toFixed(1)}}px)`;
+      el.style.transform = `translateY(${{((1 - k) * 20).toFixed(1)}}px)`;
     }});
     sc.querySelectorAll(".rv-scale").forEach(el => {{
       const d = parseFloat(el.dataset.d || "0");
@@ -738,15 +738,15 @@ def build_cover_html(main_text, sub_text, profile, is_long=False):
     font-family: 'Archivo Black','Liberation Sans','DejaVu Sans',sans-serif;
     background: linear-gradient(155deg, {pal['bg']} 0%, {pal['bg2']} 100%);
     color: {pal['ink']};
-    display: flex; align-items: center; justify-content: space-between;
-    padding: {"60px 72px" if is_long else "120px 72px 160px"};
+    display: flex; align-items: center; justify-content: {"space-between" if is_long else "center"}; gap: {"40px" if is_long else "76px"};
+    padding: {"60px 72px" if is_long else "120px 64px 120px"};
     flex-direction: {"row" if is_long else "column"};
   }}
-  .left {{ {"width: 60%;" if is_long else "width: 100%; text-align: center;"} display: flex; flex-direction: column; gap: 24px; {"align-items:flex-start;" if is_long else "align-items:center;"} }}
-  .badge {{ background: {pal['accent']}; color: #141619; font-size: {"26px" if is_long else "34px"}; padding: 12px 28px; border-radius: 999px; letter-spacing: 2px; border: 4px solid #141619; }}
-  .main {{ font-size: {"96px" if is_long else "118px"}; line-height: 0.96; text-transform: uppercase; letter-spacing: -2px; }}
-  .sub {{ font-family: 'Liberation Sans','DejaVu Sans',sans-serif; font-weight: 800; font-size: {"38px" if is_long else "48px"}; color: {pal['accent2']}; }}
-  .kai {{ width: {"460px" if is_long else "640px"}; height: {"490px" if is_long else "680px"}; }}
+  .left {{ {"width: 60%;" if is_long else "width: 100%; text-align: center;"} display: flex; flex-direction: column; gap: 28px; {"align-items:flex-start;" if is_long else "align-items:center;"} }}
+  .badge {{ background: {pal['accent']}; color: #141619; font-size: {"26px" if is_long else "38px"}; padding: 14px 32px; border-radius: 999px; letter-spacing: 2px; border: 4px solid #141619; }}
+  .main {{ font-size: {"96px" if is_long else "132px"}; line-height: 0.94; text-transform: uppercase; letter-spacing: -2px; }}
+  .sub {{ font-family: 'Liberation Sans','DejaVu Sans',sans-serif; font-weight: 900; font-size: {"38px" if is_long else "54px"}; color: {pal['accent2']}; }}
+  .kai {{ width: {"460px" if is_long else "740px"}; height: {"490px" if is_long else "785px"}; }}
   .kai svg {{ width: 100%; height: 100%; }}
 </style></head>
 <body>

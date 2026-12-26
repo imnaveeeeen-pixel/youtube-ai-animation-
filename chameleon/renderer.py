@@ -35,7 +35,9 @@ def _render_html_to_mp4(html_str, mixed_wav, out_mp4, width, height, fps, total,
 
     eval_fps = eval_fps or fps
     dup_factor = max(1, round(fps / eval_fps))
-    n_eval = max(int(total * eval_fps), 1)
+    # Ceil + 4 extra frames prevents ffmpeg -shortest from ever clipping the final spoken syllable
+    import math
+    n_eval = max(int(math.ceil(total * eval_fps)) + 4, 1)
     levels = _read_levels(mixed_wav, total, eval_fps)
 
     out_mp4 = Path(out_mp4)
@@ -50,7 +52,7 @@ def _render_html_to_mp4(html_str, mixed_wav, out_mp4, width, height, fps, total,
             "-pix_fmt", "yuv420p",
             "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-            "-movflags", "+faststart", "-shortest",
+            "-movflags", "+faststart",
             str(out_mp4),
         ],
         stdin=subprocess.PIPE,
