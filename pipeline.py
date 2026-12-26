@@ -1249,7 +1249,7 @@ def main():
     video_id = upload(video, script, name, marks, thumb)
     if FORMAT == "short" and TRACK == "ai":
         import meta
-        meta.share(video, f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech", publish_time(datetime.now(timezone.utc)))
+        meta.queue(video, f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech", publish_time(datetime.now(timezone.utc)))
     if MODE == "evergreen":
         history["evergreen_used"] = (history.get("evergreen_used", []) + [QUESTION])[-60:]
     if MODE == "breaking":

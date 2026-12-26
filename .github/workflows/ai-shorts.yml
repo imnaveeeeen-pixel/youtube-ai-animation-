@@ -23,9 +23,9 @@ on:
         required: false
 permissions:
   contents: write
-concurrency: ai-channel
 jobs:
   publish:
+    concurrency: ai-channel  # only the making/uploading job holds this; the Instagram/Facebook wait below does not
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -99,3 +99,34 @@ jobs:
             sleep 20
           done
           exit 1
+      - name: Keep the video for Instagram and Facebook
+        uses: actions/upload-artifact@v4
+        with:
+          name: meta-job
+          path: meta_out
+          retention-days: 1
+          if-no-files-found: ignore
+  post:
+    # Waits for the YouTube go-live time, then posts the Reel, Story and Facebook post. Runs apart from the job above
+    # so a long wait never blocks the next Short or any other channel workflow.
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    concurrency: meta-post
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install requests
+      - uses: actions/download-artifact@v4
+        continue-on-error: true  # no artifact = nothing was uploaded in this run
+        with:
+          name: meta-job
+          path: meta_out
+      - name: Post to Instagram and Facebook at go-live
+        run: python meta.py post-pending
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
