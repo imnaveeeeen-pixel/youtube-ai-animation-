@@ -62,8 +62,10 @@ def instagram_story(video, token, ig_id):
     return instagram_video(video, token, ig_id, "STORIES")
 
 
-def facebook_video(video, caption, token, page_id, publish_at=None):
+def facebook_video(video, caption, token, page_id, publish_at=None, title=None):
     data = {"description": caption, "access_token": token}
+    if title:
+        data["title"] = title[:100]
     if publish_at:  # schedule for the same moment as the YouTube video
         when = int(_ts(publish_at))
         if when > time.time() + 15 * 60:
@@ -95,15 +97,15 @@ def _try(name, fn):
         print(f"{name} failed: {e}")
 
 
-def queue(video, caption, publish_at):
-    """Called by pipeline.py after the YouTube upload: save the video and the go-live time for the post job."""
+def queue(video, caption, publish_at, platforms=("fb", "ig"), title=None):
+    """Called by pipeline.py after the YouTube upload: save the video, target platforms, and go-live time."""
     if not os.getenv("META_PAGE_TOKEN"):
         return print("Instagram/Facebook not set up yet, skipping.")
     os.makedirs(OUT, exist_ok=True)
     shutil.copyfile(video, f"{OUT}/video.mp4")
     with open(f"{OUT}/job.json", "w") as f:
-        json.dump({"caption": caption, "publish_at": publish_at}, f)
-    print("Instagram/Facebook queued for", publish_at)
+        json.dump({"caption": caption, "publish_at": publish_at, "platforms": list(platforms), "title": title}, f)
+    print("Meta queued", list(platforms), "for", publish_at)
 
 
 def post_pending():
@@ -114,15 +116,20 @@ def post_pending():
         return print("Instagram/Facebook not set up yet, skipping.")
     job = json.load(open(f"{OUT}/job.json"))
     video, caption, when = f"{OUT}/video.mp4", job["caption"], job["publish_at"]
-    if page:  # Facebook can schedule by itself, so send it now
-        _try("Facebook video", lambda: facebook_video(video, caption, token, page, when))
+    platforms = set(job.get("platforms") or ["fb", "ig"])
+    title = job.get("title")
+    if "fb" in platforms and page:  # Facebook can schedule natively, so send it right away
+        _try("Facebook video", lambda: facebook_video(video, caption, token, page, when, title=title))
+    # Long-form videos post to Facebook Page only — skip sleeping & IG/Story uploads!
+    if "ig" not in platforms:
+        return print("Facebook-only post complete (no IG wait needed).")
     wait = min(max(_ts(when) - time.time() + 30, 0), MAX_WAIT)  # +30 s so YouTube is already public
     print(f"Waiting {int(wait // 60)} min for the go-live time {when}")
     time.sleep(wait)
     if ig:
         _try("Instagram Reel", lambda: instagram_reel(video, caption, token, ig))
         _try("Instagram Story", lambda: instagram_story(video, token, ig))
-    if page:
+    if "fb" in platforms and page:
         _try("Facebook Story", lambda: facebook_story(video, token, page))
 
 

@@ -21,6 +21,9 @@ on:
       publish_at:
         description: exact publish time in UTC, for example 2026-12-13T17:00:00Z (blank = normal slot)
         required: false
+      short_type:
+        description: evergreen or news (blank = am is evergreen, pm is news)
+        required: false
 permissions:
   contents: write
 jobs:
@@ -73,6 +76,8 @@ jobs:
         env:
           TRACK: ai
           FORMAT: short
+          CHAMELEON_STYLE: "1"
+          SHORT_TYPE: ${{ inputs.short_type }}
           SLOT: ${{ inputs.slot }}
           PUBLISH_AT: ${{ inputs.publish_at }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}

@@ -1,11 +1,13 @@
 name: ai-evergreen
 on:
   schedule:
-    - cron: "0 16 * * 5"   # the one long video a week: an evergreen explainer, public Friday 2 PM New York
-    - cron: "30 17 * * 5"  # backup, skips if already done
-    - cron: "0 12 * * 5"   # early backups: GitHub sometimes drops or delays scheduled runs
-    - cron: "30 13 * * 5"
-    - cron: "0 15 * * 5"
+    # Twice a week (Tuesday & Friday), public 2:00 PM New York time (19:00 UTC winter; 12:30 AM IST next day).
+    # Odd-minute backups ensure GitHub's free scheduler delivers both weekly documentaries cleanly.
+    - cron: "17 16 * * 2,5"
+    - cron: "23 17 * * 2,5"
+    - cron: "11 18 * * 2,5"
+    - cron: "7 19 * * 2,5"
+    - cron: "19 20 * * 2,5"
   workflow_dispatch:
 permissions:
   contents: write
@@ -56,14 +58,16 @@ jobs:
           TRACK: ai
           FORMAT: long
           MODE: evergreen
+          CHAMELEON_STYLE: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN_AI }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
       - name: Save history
         run: |
           [ -f state/history_ai.json ] || exit 0
@@ -77,3 +81,33 @@ jobs:
             sleep 20
           done
           exit 1
+      - name: Keep the documentary for Facebook Page
+        uses: actions/upload-artifact@v4
+        with:
+          name: meta-long-job
+          path: meta_out
+          retention-days: 1
+          if-no-files-found: ignore
+  post:
+    # Uploads & natively schedules the 6-min documentary on Facebook Page ONLY (no IG, no waiting).
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency: meta-post
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install requests
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: meta-long-job
+          path: meta_out
+      - name: Schedule on Facebook Page
+        run: python meta.py post-pending
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}

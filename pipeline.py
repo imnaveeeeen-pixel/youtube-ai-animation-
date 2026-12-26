@@ -844,24 +844,28 @@ def duration(path):
     return float(out.stdout)
 
 
-def speak(text, path):
-    """US voice from the open Kokoro model, run locally. Returns (start_second, word) pairs."""
+def speak(text, path, rate_override=None, real_words=False):
+    """Locked narrator (audio/voice_identity.json). Returns (start_second, word) pairs."""
     import numpy as np
     import soundfile as sf
     import tts
-    # The narrator is locked (audio/voice_identity.json): no other voice is ever used, a failure stops the run.
-    def say(s):
-        return tts.synth(s)
     audio, words, start, rate = [], [], 0.0, 24000
-    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-        samples, rate = say(sentence)
-        length = len(samples) / rate
-        parts = sentence.split()  # caption timing is estimated from word length
-        weights = [len(w) + 2 for w in parts]
-        done = 0
-        for word, weight in zip(parts, weights):
-            words.append((start + length * done / sum(weights), word))
-            done += weight
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    for sentence in sentences:
+        if real_words:
+            samples, rate, bwords = tts.synth(sentence, rate_override=rate_override, return_words=True)
+            for wt, ww in bwords:
+                words.append((start + wt, ww))
+            length = len(samples) / rate
+        else:
+            samples, rate = tts.synth(sentence, rate_override=rate_override)
+            length = len(samples) / rate
+            parts = sentence.split()  # caption timing is estimated from word length
+            weights = [len(w) + 2 for w in parts]
+            done = 0
+            for word, weight in zip(parts, weights):
+                words.append((start + length * done / sum(weights), word))
+                done += weight
         audio.append(samples)
         start += length
     sf.write(str(path), np.concatenate(audio), rate)
@@ -1085,6 +1089,203 @@ def breaking_check():
             f.write(f"short={str(go['short']).lower()}\nlong={str(go['long']).lower()}\nany={str(any(go.values())).lower()}\n")
 
 
+def main_chameleon_ai(history, now, today, done, dry):
+    """Ur Daily AI Adaptive Chameleon pipeline: KAI host + unique visuals per script + 14-day dedupe + real WordBoundary sync."""
+    from chameleon import ai_scripts, renderer as ch_renderer, router as ch_router
+    import meta
+
+    is_long = FORMAT == "long"
+    short_type = (os.getenv("SHORT_TYPE") or "").strip().lower()
+    if not is_long and short_type not in ("evergreen", "news"):
+        short_type = "evergreen" if SLOT == "am" else "news"
+
+    style_log = history.get("style_log", [])
+    past_kind = "long" if is_long else "ai"
+    past_titles = [v["title"] for v in history.get("videos", []) if v.get("track", "ai") == past_kind][-8:]
+
+    picked_topic = None
+    source_item = None
+    used_links = []
+    source_name = ""
+    mode_tag = "doc" if is_long else short_type
+
+    if is_long:
+        picked_topic = ai_scripts.pick_evergreen_topic("long", history)
+        print("chameleon long topic:", picked_topic["topic"])
+        profile = ch_router.choose_style(picked_topic["topic"], picked_topic.get("angle", ""), style_log=style_log, is_long=True)
+        prompt = ai_scripts.AI_EVERGREEN_LONG_PROMPT.format(
+            topic=picked_topic["topic"], angle=picked_topic.get("angle", ""), past=past_titles
+        )
+        script = None
+        for attempt in range(4):
+            cand = ai_scripts.generate_json(prompt, MODELS[attempt % len(MODELS):] + MODELS[:attempt % len(MODELS)])
+            try:
+                ai_scripts.check_long(cand)
+                script = cand
+                break
+            except Exception as e:
+                print(f"chameleon long quality gate retry {attempt + 1}: {e}")
+        if script is None:
+            raise RuntimeError("chameleon long script failed quality gate 4 times")
+    else:
+        candidates = []
+        if short_type == "news":
+            seen = set(history.get("links", []))
+            raw_items = fetch_news(seen)
+            candidates = [x for x in raw_items if not ai_scripts.is_duplicate_event(x, history)]
+            print(f"chameleon news candidates after 14-day event dedupe: {len(candidates)} of {len(raw_items)}")
+            if not candidates:
+                print("no fresh non-duplicate news today -> switching cleanly to conceptual evergreen Short")
+                short_type = "evergreen"
+                mode_tag = "evergreen"
+
+        if short_type == "news":
+            pool = candidates[:8]
+            sources_txt = "\n".join(
+                f"[{i}] ({x.get('outlet') or 'web'}){' [BREAKING OUT]' if x.get('buzz', 0) >= 40 else ''} {x['title']} - {x['summary']}"
+                for i, x in enumerate(pool)
+            )
+            profile = ch_router.choose_style(pool[0]["title"], pool[0].get("summary", ""), style_log=style_log, is_long=False)
+            prompt = ai_scripts.AI_NEWS_SHORT_PROMPT.format(
+                story_type=profile["story_type"],
+                hook_archetype=profile["hook_archetype"],
+                past=past_titles,
+                sources=sources_txt,
+            )
+            script = None
+            for attempt in range(4):
+                cand = ai_scripts.generate_json(prompt, MODELS[attempt % len(MODELS):] + MODELS[:attempt % len(MODELS)])
+                try:
+                    sid = cand.get("source_id")
+                    if type(sid) is not int or not 0 <= sid < len(pool):
+                        raise ValueError("source_id out of range")
+                    ai_scripts.check_short(cand, source_item=pool[sid])
+                    script = cand
+                    source_item = pool[sid]
+                    break
+                except Exception as e:
+                    print(f"chameleon news quality gate retry {attempt + 1}: {e}")
+            if script is None:
+                raise RuntimeError("chameleon news script failed quality gate 4 times")
+            used_links = [source_item["link"]]
+            source_name = source_item.get("outlet", "")
+            # Re-route using the chosen script's actual text so style truly matches the story
+            chosen_txt = " ".join(script[k] for k in ("hook", "setup", "rehook_1", "proof", "rehook_2", "final_answer"))
+            profile = ch_router.choose_style(script["title"], chosen_txt, style_log=style_log, is_long=False)
+        else:
+            picked_topic = ai_scripts.pick_evergreen_topic("shorts", history)
+            print("chameleon evergreen short topic:", picked_topic["topic"])
+            profile = ch_router.choose_style(
+                picked_topic["topic"],
+                picked_topic.get("hook_hint", ""),
+                style_log=style_log,
+                is_long=False,
+                story_type_hint=picked_topic.get("story_type", ""),
+            )
+            prompt = ai_scripts.AI_EVERGREEN_SHORT_PROMPT.format(
+                topic=picked_topic["topic"],
+                hook_hint=picked_topic.get("hook_hint", ""),
+                hook_archetype=profile["hook_archetype"],
+                past=past_titles,
+            )
+            script = None
+            for attempt in range(4):
+                cand = ai_scripts.generate_json(prompt, MODELS[attempt % len(MODELS):] + MODELS[:attempt % len(MODELS)])
+                try:
+                    ai_scripts.check_short(cand, source_item=None)
+                    script = cand
+                    break
+                except Exception as e:
+                    print(f"chameleon evergreen quality gate retry {attempt + 1}: {e}")
+            if script is None:
+                raise RuntimeError("chameleon evergreen script failed quality gate 4 times")
+
+    print(
+        f"CHAMELEON PROFILE -> engine={profile['engine']} palette={profile['palette_name']} "
+        f"hook={profile['hook_archetype']} opener={profile['opener_layout']} bed={profile['music_bed']}"
+    )
+
+    OUT.mkdir(exist_ok=True)
+    audio = OUT / "voice.wav"
+    script["track"] = "ai"
+    script["credits"] = []
+    script["_style_log"] = style_log
+
+    marks = ()
+    if is_long:
+        segs = ai_scripts.build_long_segments(script)
+        script["segs"] = segs
+        spoken_text = " ".join(s["text"] for s in segs)
+        words = speak(spoken_text, audio, rate_override="-3%", real_words=True)
+        # Compute chapter start timestamps cleanly
+        marks, c_idx = [], 0
+        for s in segs:
+            marks.append(words[min(c_idx, max(len(words) - 1, 0))][0] if words else 0.0)
+            c_idx += len(s["text"].split())
+        video = ch_renderer.render_long(segs, audio, words, OUT, title=script["title"], profile=profile, models=MODELS)
+        thumb = ch_renderer.render_cover(
+            (script.get("thumb_main") or script["title"][:18]).strip(),
+            (script.get("thumb_sub") or "DEEP DIVE").strip(),
+            OUT, profile, is_long=True,
+        )
+    else:
+        spoken_text = " ".join(script[k] for k in ("hook", "setup", "rehook_1", "proof", "rehook_2", "final_answer"))
+        words = speak(spoken_text, audio, rate_override="+4%", real_words=True)
+        video = ch_renderer.render_short(script, audio, words, OUT, profile=profile, models=MODELS)
+        thumb = ch_renderer.render_cover(
+            (script.get("thumb_main") or script["title"][:16]).strip(),
+            (script.get("thumb_sub") or "UR DAILY AI").strip(),
+            OUT, profile, is_long=False,
+        )
+
+    if dry:
+        import shutil
+        tag = os.getenv("DRY_TAG") or datetime.now(timezone.utc).strftime("%H%M%S")
+        dest = Path("ready"); dest.mkdir(exist_ok=True)
+        shutil.copy(video, dest / f"{tag}.mp4")
+        if thumb:
+            shutil.copy(thumb, dest / f"{tag}_cover.jpg")
+        (dest / f"{tag}.txt").write_text(
+            "TITLE:\n" + script["title"][:90] + "\n\nDESCRIPTION:\n" + describe(script, source_name, marks)
+            + f"\n\nCHAMELEON: {json.dumps(ch_router.log_entry(profile, script['title'], 'long' if is_long else mode_tag))}\n"
+        )
+        return print("CHAMELEON DRY RUN done:", tag)
+
+    pub_at = publish_time(datetime.now(timezone.utc))
+    video_id = upload(video, script, source_name, marks, thumb)
+
+    if is_long:
+        meta_caption = f"{script['title']}\n\n{script['intro']}\n\n#AI #ArtificialIntelligence #UrDailyAI"
+        meta.queue(video, meta_caption, pub_at, platforms=("fb",), title=script["title"])
+    else:
+        meta_caption = f"{script['title']}\n\n{script['hook']}\n\n#AI #AInews #ArtificialIntelligence #Tech"
+        meta.queue(video, meta_caption, pub_at, platforms=("fb", "ig"))
+
+    # Save history & anti-repetition state
+    history["dates"] = (history.get("dates", []) + [done])[-160:]
+    if used_links:
+        history["links"] = (history.get("links", []) + used_links)[-300:]
+    if source_item:
+        sigs = ai_scripts.prune_signatures(history.get("story_signatures", []))
+        sigs.append(ai_scripts.make_story_signature(source_item["title"], source_item.get("summary", "")))
+        history["story_signatures"] = sigs
+    if picked_topic:
+        hk = "evergreen_long_used" if is_long else "evergreen_short_used"
+        history[hk] = (history.get(hk, []) + [picked_topic["topic"]])[-80:]
+    history["style_log"] = (history.get("style_log", []) + [ch_router.log_entry(profile, script["title"], "long" if is_long else mode_tag)])[-20:]
+    history["videos"] = (history.get("videos", []) + [{
+        "id": video_id,
+        "title": script["title"],
+        "track": "long" if is_long else "ai",
+        "mode": mode_tag,
+        "engine": profile["engine"],
+        "palette": profile["palette_name"],
+        "hook_archetype": profile["hook_archetype"],
+    }])[-90:]
+    save_history(history)
+    print("Scheduled (Chameleon + KAI) https://youtu.be/" + video_id)
+
+
 def main():
     if "--sample" in sys.argv:
         return sample()
@@ -1121,6 +1322,8 @@ def main():
     DRY = bool(os.getenv("DRY_RUN"))  # make the video and cover but upload nothing: the owner schedules it by hand
     if not DRY and (done in history["dates"] or (done == f"{today}:am" and today in history["dates"])):  # plain date = older format
         return print("Already uploaded for this slot.")
+    if TRACK == "ai" and os.getenv("CHAMELEON_STYLE", "0") == "1" and MODE != "breaking":
+        return main_chameleon_ai(history, now, today, done, DRY)
     if TRACK == "ai" and not MODE and FORMAT != "long" and not DRY:
         last_b = history.get("last_brk_short")  # a breakout Short just went out: it takes this slot's place
         if last_b and (datetime.now(timezone.utc) - datetime.fromisoformat(last_b)).total_seconds() < 4 * 3600:
