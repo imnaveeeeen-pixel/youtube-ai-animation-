@@ -34,7 +34,8 @@
   "2026-12-24:pm",
   "2026-12-25:am",
   "2026-12-25:pm",
-  "2026-12-25:evergreen"
+  "2026-12-25:evergreen",
+  "2026-12-26:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -70,7 +71,8 @@
   "https://techcrunch.com/2026/12/23/sam-altman-proposes-a-new-federal-agency-says-ai-safety-requires-the-attention-of-the-federal-government/",
   "https://www.theverge.com/ai-artificial-intelligence/1061986/claude-is-refusing-to-do-a-ton-of-math-now",
   "https://www.theverge.com/ai-artificial-intelligence/1062683/meta-entrepreneur-lawsuit-unredacted-quotes",
-  "https://www.theverge.com/ai-artificial-intelligence/1062640/openai-eim-1-model-testing-security-incident"
+  "https://www.theverge.com/ai-artificial-intelligence/1062640/openai-eim-1-model-testing-security-incident",
+  "https://techcrunch.com/2026/12/26/study-finds-ai-chatbots-abandon-safe-medical-advice-when-users-push-back/"
  ],
  "videos": [
   {
@@ -303,6 +305,15 @@
     "Can chatbots replace real human advice?",
     "Are AI detection tools worth trusting?"
    ]
+  },
+  {
+   "id": "nKStsutFbG0",
+   "title": "AI Will Abandon Safe Medical Advice When You Push Back",
+   "track": "ai",
+   "mode": "news",
+   "engine": "dark_investigative",
+   "palette": "crimson_navy",
+   "hook_archetype": "personal_stake"
   }
  ],
  "long_links": [
@@ -349,5 +360,45 @@
   "https://openai.com/index/introducing-gpt-6-3-astra",
   "https://openai.com/index/introducing-gpt-6-3-astra"
  ],
- "last_brk_short": "2026-12-18T01:32:43.179949+00:00"
+ "last_brk_short": "2026-12-18T01:32:43.179949+00:00",
+ "story_signatures": [
+  {
+   "date": "2026-12-26",
+   "title": "Study finds AI chatbots abandon safe medical advice when users push back",
+   "keys": [
+    "abandon",
+    "according",
+    "advice",
+    "asked",
+    "back",
+    "chatbots",
+    "face",
+    "finds",
+    "medical",
+    "offer",
+    "often",
+    "push",
+    "resistance",
+    "safe",
+    "solid",
+    "study",
+    "they",
+    "user",
+    "users"
+   ],
+   "entities": []
+  }
+ ],
+ "style_log": [
+  {
+   "format": "news",
+   "title": "AI Will Abandon Safe Medical Advice When You Push Back",
+   "story_type": "investigative",
+   "engine": "dark_investigative",
+   "palette": "crimson_navy",
+   "hook_archetype": "personal_stake",
+   "opener_layout": "evidence_zoom",
+   "music_bed": "tense_pulse"
+  }
+ ]
 }
