@@ -31,7 +31,9 @@ COMPONENTS = (
     "verdict_loop",
 )
 
-HOST_LAYOUTS = ("left", "right", "bottom_center", "corner_pip", "full_stage")
+HOST_LAYOUTS = ("left", "right", "bottom_center", "corner_pip", "inset_cam", "hidden_full")
+SCENE_MODES = ("standard", "full_bleed", "editorial_split", "inset_cam")
+BG_MOTIFS = ("grid", "dots", "diag", "rings", "glow", "clean")
 TRANSITIONS = ("slide_up", "zoom_punch", "wipe_left", "fade_scale", "snap_tilt")
 ICON_KINDS = ("brain", "shield", "gavel", "cpu", "lock", "eye", "bolt", "server", "chat", "scale", "alert", "compass")
 KAI_POSES = ("hook_curious", "shock_point", "skeptical_chin", "explain_open", "evidence_hold", "verdict_confident")
@@ -251,8 +253,10 @@ def split_long_beats(segs, words, total):
     return _align_beat_spans(raw, words, total)
 
 
-def _rule_beat(span, idx, total_beats, profile, title):
-    """Smart story-aware fallback planner: reads actual nouns, contrasts, numbers, quotes & roles."""
+def _rule_beat(span, idx, total_beats, profile, title, used_comps=None):
+    """Story-aware fallback planner: hashes script text & tracks used_comps so sequences never clone."""
+    import hashlib
+    used_comps = used_comps if used_comps is not None else set()
     text = span["text"]
     low = text.lower()
     role = span["role"]
@@ -267,9 +271,22 @@ def _rule_beat(span, idx, total_beats, profile, title):
     has_time = bool(re.search(r"\b(before|after|today|week|month|year|later|now|first|next)\b", low))
     nums = sorted(_nums(text))
 
-    # Layout rotation keeps KAI visible in every script without sticking to one corner
-    host_side = ("right", "left", "bottom_center" if not is_long else "right")[idx % 3]
-    trans = TRANSITIONS[idx % len(TRANSITIONS)]
+    h = int(hashlib.sha256(f"{title}|{idx}|{text[:40]}".encode("utf-8")).hexdigest()[:8], 16)
+    host_pool = ("right", "left", "inset_cam", "corner_pip") if is_long else ("right", "left", "bottom_center", "inset_cam", "corner_pip", "hidden_full")
+    host_side = host_pool[h % len(host_pool)]
+    scene_mode = SCENE_MODES[(h >> 3) % len(SCENE_MODES)]
+    if host_side == "hidden_full":
+        scene_mode = "full_bleed"
+    elif host_side == "inset_cam":
+        scene_mode = "inset_cam"
+    motif = BG_MOTIFS[(h >> 6) % len(BG_MOTIFS)]
+    trans = TRANSITIONS[(h >> 9) % len(TRANSITIONS)]
+
+    def _fresh_comp(preferred, fallbacks):
+        for c in (preferred, *fallbacks):
+            if c not in used_comps:
+                return c
+        return preferred
 
     base = {
         "component": "custom_diagram",
@@ -278,6 +295,8 @@ def _rule_beat(span, idx, total_beats, profile, title):
         "subline": text[:90],
         "host_pose": "explain_open",
         "host_layout": host_side,
+        "scene_mode": scene_mode,
+        "bg_motif": motif,
         "transition": trans,
         "icon": icon,
         "sfx": "whoosh",
@@ -297,6 +316,7 @@ def _rule_beat(span, idx, total_beats, profile, title):
             "subline": text[:96],
             "host_pose": "hook_curious",
             "host_layout": "right" if profile["opener_layout"] == "split_host_right" else "left" if profile["opener_layout"] == "split_host_left" else "bottom_center" if not is_long else "right",
+            "scene_mode": "full_bleed" if profile["opener_layout"] == "center_slam" else "standard",
             "sfx": "sub_hit" if engine == "dark_investigative" else "riser",
             "left_title": "WHAT YOU THINK",
             "left_body": _short_words(text, 4),
@@ -315,6 +335,7 @@ def _rule_beat(span, idx, total_beats, profile, title):
             "subline": text[:120],
             "host_pose": "verdict_confident",
             "host_layout": "bottom_center" if not is_long else "right",
+            "scene_mode": "standard",
             "sfx": "chime",
             "badge": "LOOP",
             "items": [text[:68]],
@@ -323,18 +344,20 @@ def _rule_beat(span, idx, total_beats, profile, title):
 
     if "rehook" in role:
         is_r1 = "1" in role
-        comp = "spot_reveal" if (is_r1 and engine in ("dark_investigative", "neo_comic")) else "myth_bust" if has_vs else "doc_highlight" if has_quote and engine != "glass_bento" else "risk_meter" if re.search(r"risk|warn|danger|fail|cost|trust|confiden", low) else "spot_reveal"
+        pref = "spot_reveal" if (is_r1 and engine in ("dark_investigative", "neo_comic")) else "myth_bust" if has_vs else "doc_highlight" if has_quote and engine != "glass_bento" else "risk_meter" if re.search(r"risk|warn|danger|fail|cost|trust|confiden", low) else "spot_reveal"
+        comp = _fresh_comp(pref, ("risk_meter", "myth_bust", "doc_highlight", "spot_reveal", "quote_focus"))
         base.update({
             "component": comp,
             "kicker": "WAIT — THE CATCH" if is_r1 else "WHAT ACTUALLY CHANGES",
             "headline": _short_words(text, 4 if not is_long else 6),
             "subline": text[:110],
             "host_pose": "shock_point" if is_r1 else "skeptical_chin",
-            "host_layout": "left" if idx % 2 else "right",
+            "host_layout": "left" if (h % 2) else "right",
+            "scene_mode": "editorial_split" if is_r1 else "inset_cam",
             "transition": "zoom_punch",
             "sfx": "riser",
             "badge": num_tok or ("LAYER 1" if is_r1 else "LAYER 2"),
-            "meter_pct": 78 if is_r1 else 86,
+            "meter_pct": 68 + (h % 24),
             "meter_label": "STAKES SHIFT" if is_r1 else "KEY FACTOR",
             "doc_tag": "KEY DETAIL",
             "doc_excerpt": text[:120],
@@ -346,7 +369,6 @@ def _rule_beat(span, idx, total_beats, profile, title):
         return base
 
     if len(nums) >= 2:
-        # Ground bars strictly to the real numbers appearing in this narration chunk
         vals = []
         for k, raw in enumerate(nums[:3]):
             try:
@@ -355,14 +377,14 @@ def _rule_beat(span, idx, total_beats, profile, title):
                     vals.append({"label": f"DATA {k + 1}", "value": v, "display": raw[:8]})
             except ValueError:
                 pass
-        if len(vals) >= 2:
+        if len(vals) >= 2 and "metric_bars" not in used_comps:
             base.update({"component": "metric_bars", "kicker": "BY THE NUMBERS", "bars": vals, "host_pose": "evidence_hold", "sfx": "pop"})
             return base
 
-    if num_tok and idx % 2 == 1:
+    if num_tok and "big_stat" not in used_comps:
         base.update({"component": "big_stat", "stat_big": num_tok, "stat_label": _short_words(text, 4), "host_pose": "evidence_hold", "sfx": "shutter"})
         return base
-    if has_vs:
+    if has_vs and "vs_split" not in used_comps:
         base.update({
             "component": "vs_split",
             "kicker": "THE SPLIT",
@@ -374,10 +396,10 @@ def _rule_beat(span, idx, total_beats, profile, title):
             "sfx": "whoosh",
         })
         return base
-    if has_quote:
+    if has_quote and "quote_focus" not in used_comps:
         base.update({"component": "quote_focus", "kicker": "KEY SIGNAL", "quote_text": text[:125], "quote_by": "REPORTED", "host_pose": "evidence_hold", "sfx": "shutter"})
         return base
-    if has_prompt and engine in ("glass_bento", "doc_16x9"):
+    if has_prompt and "terminal_code" not in used_comps:
         base.update({
             "component": "terminal_code",
             "kicker": "INSIDE THE MODEL",
@@ -386,22 +408,40 @@ def _rule_beat(span, idx, total_beats, profile, title):
             "sfx": "type_tick",
         })
         return base
-    if has_flow:
+    if has_flow and "flow_chain" not in used_comps:
         ws = [w for w in re.sub(r"[^A-Za-z0-9 ]", " ", text).split() if len(w) > 3]
         n1 = (ws[0] if len(ws) > 0 else "INPUT").upper()[:12]
         n2 = (ws[len(ws) // 2] if len(ws) > 2 else "MODEL").upper()[:12]
         n3 = (ws[-1] if len(ws) > 1 else "IMPACT").upper()[:12]
         base.update({"component": "flow_chain", "kicker": "HOW IT UNFOLDS", "nodes": [n1, n2, n3], "host_pose": "explain_open", "sfx": "pop"})
         return base
-    if has_time:
+    if has_time and "timeline_steps" not in used_comps:
         base.update({"component": "timeline_steps", "kicker": "TIMELINE", "items": ["BEFORE", _short_words(text, 3), "WHAT'S NEXT"], "host_pose": "hook_curious", "sfx": "pop"})
         return base
-    if idx % 3 == 0:
-        base.update({"component": "layer_stack", "kicker": "UNDER THE HOOD", "items": ["SURFACE CLAIM", "REAL MECHANISM", "USER IMPACT"], "host_pose": "explain_open", "sfx": "whoosh"})
-        return base
-    if idx % 3 == 1:
-        base.update({"component": "checklist_grid", "kicker": "CHECKLIST", "items": [text[:44], "Verify before trusting"], "host_pose": "evidence_hold", "sfx": "pop"})
-        return base
+
+    # Hash-rotated pool of distinct unused components (prevents repetitive fallback sequences!)
+    diverse_pool = ("flow_chain", "layer_stack", "timeline_steps", "doc_highlight", "quote_focus", "risk_meter", "checklist_grid", "custom_diagram", "vs_split", "terminal_code")
+    pick = _fresh_comp(diverse_pool[h % len(diverse_pool)], diverse_pool)
+    base["component"] = pick
+    if pick == "layer_stack":
+        base.update({"kicker": "UNDER THE HOOD", "items": ["SURFACE CLAIM", "REAL MECHANISM", "USER IMPACT"], "host_pose": "explain_open", "sfx": "whoosh"})
+    elif pick == "checklist_grid":
+        base.update({"kicker": "KEY POINTS", "items": [text[:46], "Watch the underlying mechanism"], "host_pose": "evidence_hold", "sfx": "pop"})
+    elif pick == "timeline_steps":
+        base.update({"kicker": "SEQUENCE", "items": ["TRIGGER", _short_words(text, 3), "OUTCOME"], "host_pose": "hook_curious", "sfx": "pop"})
+    elif pick == "doc_highlight":
+        base.update({"kicker": "DETAIL CHECK", "doc_tag": "NOTE", "doc_excerpt": text[:115], "host_pose": "evidence_hold", "sfx": "shutter"})
+    elif pick == "quote_focus":
+        base.update({"kicker": "KEY POINT", "quote_text": text[:120], "quote_by": "BREAKDOWN", "host_pose": "explain_open", "sfx": "shutter"})
+    elif pick == "risk_meter":
+        base.update({"kicker": "IMPACT GAUGE", "meter_pct": 55 + (h % 35), "meter_label": "SHIFT SCALE", "host_pose": "skeptical_chin", "sfx": "riser"})
+    elif pick == "terminal_code":
+        base.update({"kicker": "SYSTEM VIEW", "code_lines": [f"> {_short_words(text, 4)}", "· SIGNAL: DETECTED", "· CHECK: CONTEXT"], "host_pose": "explain_open", "sfx": "type_tick"})
+    elif pick == "flow_chain":
+        ws = [w for w in re.sub(r"[^A-Za-z0-9 ]", " ", text).split() if len(w) > 3]
+        base.update({"kicker": "CAUSE → EFFECT", "nodes": [(ws[0] if ws else "CAUSE").upper()[:12], (ws[len(ws)//2] if len(ws) > 2 else "SHIFT").upper()[:12], (ws[-1] if len(ws) > 1 else "EFFECT").upper()[:12]], "sfx": "pop"})
+    elif pick == "vs_split":
+        base.update({"kicker": "CONTRAST", "left_title": "ASSUMED", "left_body": "Surface reading.", "right_title": "ACTUAL", "right_body": text[:52], "sfx": "whoosh"})
     return base
 
 
@@ -419,6 +459,10 @@ def _sanitize_beat(raw, fallback, span, prev_comp, engine):
         out["host_pose"] = raw["host_pose"]
     if raw.get("host_layout") in HOST_LAYOUTS:
         out["host_layout"] = raw["host_layout"]
+    if raw.get("scene_mode") in SCENE_MODES:
+        out["scene_mode"] = raw["scene_mode"]
+    if raw.get("bg_motif") in BG_MOTIFS:
+        out["bg_motif"] = raw["bg_motif"]
     if raw.get("transition") in TRANSITIONS:
         out["transition"] = raw["transition"]
     if raw.get("icon") in ICON_KINDS:
@@ -543,7 +587,9 @@ Allowed `component` values (NEVER repeat the same component back-to-back!):
 - verdict_loop (use for role=answer)
 
 Allowed `host_pose`: hook_curious | shock_point | skeptical_chin | explain_open | evidence_hold | verdict_confident
-Allowed `host_layout`: left | right | bottom_center | corner_pip | full_stage
+Allowed `host_layout`: left | right | bottom_center | corner_pip | inset_cam | hidden_full
+Allowed `scene_mode`: standard | full_bleed | editorial_split | inset_cam (vary layout skeleton across beats!)
+Allowed `bg_motif`: grid | dots | diag | rings | glow | clean
 Allowed `transition`: slide_up | zoom_punch | wipe_left | fade_scale | snap_tilt
 Allowed `icon`: brain | shield | gavel | cpu | lock | eye | bolt | server | chat | scale | alert | compass
 Allowed `sfx`: whoosh | pop | riser | sub_hit | type_tick | shutter | chime
@@ -551,11 +597,12 @@ Allowed `sfx`: whoosh | pop | riser | sub_hit | type_tick | shutter | chime
 STRICT RULES:
 1. NEVER invent ANY number. Every digit in visible text/stats/bars must appear verbatim in that beat's quoted text.
 2. Give `rehook_1` and `rehook_2` dramatic shifts (`transition:"zoom_punch"`, `sfx:"riser"`, fresh `component`, `host_pose:"shock_point"` or `"skeptical_chin"`).
-3. Include at least 1 bespoke `custom_diagram` with a clean `custom_svg` visual metaphor tailored strictly to this script!
-4. Keep `kicker` <= 3 words, `headline` <= 5 words (<= 7 on doc_16x9), `subline` <= 12 words.
+3. Include AT LEAST 2 bespoke `custom_diagram` beats with UNIQUE `custom_svg` visual metaphors drawn specifically for THIS script's exact nouns & story (never generic boxes!).
+4. Vary `scene_mode`, `bg_motif`, and `host_layout` inside the video so no two adjacent beats share the same silhouette.
+5. Keep `kicker` <= 3 words, `headline` <= 5 words (<= 7 on doc_16x9), `subline` <= 12 words.
 
 Return JSON ONLY:
-{{"beats": [{{"i":0,"component":"","kicker":"","headline":"","subline":"","badge":"","host_pose":"","host_layout":"","transition":"","icon":"","sfx":"","doc_tag":"","doc_excerpt":"","left_title":"","left_body":"","right_title":"","right_body":"","quote_text":"","quote_by":"","stat_big":"","stat_label":"","meter_pct":70,"meter_label":"","items":[],"nodes":[],"code_lines":[],"bars":[],"custom_svg":""}}]}}"""
+{{"beats": [{{"i":0,"component":"","kicker":"","headline":"","subline":"","badge":"","host_pose":"","host_layout":"","scene_mode":"","bg_motif":"","transition":"","icon":"","sfx":"","doc_tag":"","doc_excerpt":"","left_title":"","left_body":"","right_title":"","right_body":"","quote_text":"","quote_by":"","stat_big":"","stat_label":"","meter_pct":70,"meter_label":"","items":[],"nodes":[],"code_lines":[],"bars":[],"custom_svg":""}}]}}"""
 
     for model in (models or ["gemini-flash-latest", "gemini-flash-lite-latest"]):
         try:
@@ -578,20 +625,36 @@ Return JSON ONLY:
     return None
 
 
-def plan_beats(spans, title, profile, models=None):
-    """Return validated, script-specific visual beats aligned to exact timed spans."""
+def plan_beats(spans, title, profile, models=None, strict=None):
+    """Return validated, script-specific visual beats aligned to exact timed spans.
+
+    When strict=True (default on live runs via CHAMELEON_STRICT_DIRECTOR=1), aborts
+    instead of publishing a fallback slideshow if Gemini fails to direct >=50% of beats.
+    """
+    if strict is None:
+        strict = os.getenv("CHAMELEON_STRICT_DIRECTOR", "0") == "1"
     ai_map = {}
     if os.getenv("CHAMELEON_DIRECTOR", "ai") != "rules" and os.getenv("GEMINI_API_KEY"):
         batch_size = 12
         for s in range(0, len(spans), batch_size):
-            got = _call_gemini_director(spans[s:s + batch_size], title, profile, models)
-            if got:
-                ai_map.update(got)
+            batch = spans[s:s + batch_size]
+            for _attempt in range(3):
+                got = _call_gemini_director(batch, title, profile, models)
+                if got:
+                    ai_map.update(got)
+                    break
+
+    ai_count = sum(1 for sp in spans if sp["i"] in ai_map)
+    if strict and spans and ai_count < max(1, int(len(spans) * 0.5)):
+        raise RuntimeError(
+            f"strict director guard: only {ai_count}/{len(spans)} beats received bespoke AI direction; refusing to publish a fallback video"
+        )
 
     beats = []
+    used_comps = set()
     prev_comp = ""
     for idx, sp in enumerate(spans):
-        fb = _rule_beat(sp, idx, len(spans), profile, title)
+        fb = _rule_beat(sp, idx, len(spans), profile, title, used_comps=used_comps)
         raw = ai_map.get(sp["i"])
         b = _sanitize_beat(raw, fb, sp, prev_comp, profile["engine"])
         b.update({
@@ -604,9 +667,11 @@ def plan_beats(spans, title, profile, models=None):
             "narration": sp["text"],
         })
         beats.append(b)
+        used_comps.add(b["component"])
         prev_comp = b["component"]
 
-    mode = "gemini+rules" if ai_map else "semantic-rules"
+    custom_n = sum(1 for b in beats if (b.get("custom_svg") or "").startswith("<svg"))
+    mode = "gemini+bespoke" if ai_map else "diverse-rules"
     comps = [b["component"] for b in beats]
-    print(f"chameleon director ({profile['engine']} / {profile['palette_name']}): {len(beats)} beats [{mode}] -> {comps}")
+    print(f"chameleon director ({profile['engine']} / {profile['palette_name']}): {len(beats)} beats [{mode}, {ai_count} ai-directed, {custom_n} custom_svg] -> {comps}")
     return beats

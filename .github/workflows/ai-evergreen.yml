@@ -59,6 +59,7 @@ jobs:
           FORMAT: long
           MODE: evergreen
           CHAMELEON_STYLE: "1"
+          CHAMELEON_STRICT_DIRECTOR: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}

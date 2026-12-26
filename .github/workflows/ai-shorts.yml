@@ -77,6 +77,7 @@ jobs:
           TRACK: ai
           FORMAT: short
           CHAMELEON_STYLE: "1"
+          CHAMELEON_STRICT_DIRECTOR: "1"
           SHORT_TYPE: ${{ inputs.short_type }}
           SLOT: ${{ inputs.slot }}
           PUBLISH_AT: ${{ inputs.publish_at }}

@@ -466,20 +466,44 @@ def _base_css(W, H, pal, engine, is_long):
     .vcheck {{ min-width: 78px; height: 78px; border-radius: 22px; background: {good}; color: #0B1220; font-size: 46px; font-weight: 900; display: flex; align-items: center; justify-content: center; }}
     .vtxt {{ font-size: {"34px" if not is_long else "30px"}; font-weight: 900; line-height: 1.28; }}
 
-    /* Host KAI placement — generous size + clean gap from stage cards above and captions below */
+    /* Host KAI placement — diverse framing modes including inset circle cam & full-bleed off-stage */
     .host-slot {{ position: fixed; z-index: 30; pointer-events: none; }}
     .host-slot.short-bottom_center {{ width: 370px; height: 395px; left: 50%; transform: translateX(-50%); bottom: 326px; }}
     .host-slot.short-left {{ width: 360px; height: 384px; left: 56px; bottom: 326px; }}
     .host-slot.short-right {{ width: 360px; height: 384px; right: 56px; bottom: 326px; }}
     .host-slot.short-corner_pip {{ width: 290px; height: 310px; right: 58px; bottom: 336px; }}
-    .host-slot.short-full_stage {{ width: 340px; height: 362px; left: 50%; transform: translateX(-50%); bottom: 326px; }}
+    .host-slot.short-inset_cam {{
+      width: 248px; height: 248px; right: 64px; bottom: 344px;
+      border-radius: 50%; overflow: hidden;
+      background: {card}; border: 5px solid {accent};
+      box-shadow: 0 18px 40px rgba(0,0,0,0.38); padding: 14px 10px 0;
+    }}
+    .host-slot.short-hidden_full {{ display: none; }}
     .host-slot.long-right {{ width: 490px; height: 520px; right: 86px; bottom: 142px; }}
     .host-slot.long-left {{ width: 490px; height: 520px; right: 86px; bottom: 142px; }}
     .host-slot.long-corner_pip {{ width: 310px; height: 330px; right: 64px; bottom: 126px; }}
-    .host-slot.long-full_stage {{ width: 440px; height: 470px; right: 86px; bottom: 142px; }}
+    .host-slot.long-inset_cam {{
+      width: 260px; height: 260px; right: 76px; bottom: 140px;
+      border-radius: 50%; overflow: hidden;
+      background: {card}; border: 5px solid {accent};
+      box-shadow: 0 18px 42px rgba(0,0,0,0.42); padding: 16px 12px 0;
+    }}
+    .host-slot.long-hidden_full {{ display: none; }}
     .kai-svg {{ width: 100%; height: 100%; display: block; }}
 
-    /* Captions — kept cleanly below KAI and above Shorts bottom 12% UI buttons */
+    /* Per-beat silhouette variation & background motifs */
+    .stage.mode-full_bleed {{ {"bottom: 370px; top: 150px;" if not is_long else "width: 1748px; left: 86px; right: 86px; bottom: 140px;"} }}
+    .stage.mode-editorial_split {{ {"top: 150px; bottom: 700px; left: 76px; right: 76px;" if not is_long else "top: 100px; left: 86px; width: 1120px; bottom: 168px;"} }}
+    .scene-motif {{ position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0.48; }}
+    .scene-motif.motif-diag {{ background-image: repeating-linear-gradient(-45deg, {line} 0px, {line} 2px, transparent 2px, transparent 26px); }}
+    .scene-motif.motif-dots {{ background-image: radial-gradient({line} 2.2px, transparent 2.2px); background-size: 32px 32px; }}
+    .scene-motif.motif-grid {{ background-image: linear-gradient({line} 1px, transparent 1px), linear-gradient(90deg, {line} 1px, transparent 1px); background-size: 48px 48px; }}
+    .scene-motif.motif-rings {{ background-image: radial-gradient(circle at 80% 30%, transparent 110px, {line} 112px, transparent 114px), radial-gradient(circle at 80% 30%, transparent 210px, {line} 212px, transparent 214px); }}
+    .scene-motif.motif-glow {{ background-image: radial-gradient(circle at 50% 42%, {accent}26 0%, transparent 56%); }}
+    .scene-motif.motif-clean {{ background-image: none; }}
+    .stage, .host-slot {{ z-index: 20; }}
+
+    /* Distinct caption treatments per visual world (kills identical-template look!) */
     .captions {{
       position: fixed;
       {"left: 48px; right: 48px; bottom: 230px;" if not is_long else "left: 160px; right: 160px; bottom: 44px;"}
@@ -493,12 +517,17 @@ def _base_css(W, H, pal, engine, is_long):
       white-space: nowrap;
       padding: {"7px 13px" if not is_long else "4px 10px"};
       border-radius: {"12px" if not is_long else "8px"};
-      background: {cap_bg}; color: #FFFFFF;
+      {"background: transparent; color: #F8FAFC; border-bottom: 4px solid transparent; padding: 4px 8px; border-radius: 0; letter-spacing: 0.5px;" if engine == "dark_investigative" else
+       f"background: rgba(15,23,42,0.58); color: #F8FAFC; border: 1.5px solid {line}; border-radius: 14px;" if engine == "glass_bento" else
+       "background: #141619; color: #FCFBF7; border-radius: 3px; transform: rotate(-0.6deg);" if engine == "paper_collage" else
+       f"background: {cap_bg}; color: #FFFFFF;"}
       text-transform: {"uppercase" if not is_long else "none"};
     }}
     .cap-w.active {{
-      background: {accent2}; color: #141619;
-      transform: {"scale(1.08) rotate(-1.5deg)" if not is_long else "scale(1.04)"};
+      {"background: transparent; color: " + accent2 + "; border-bottom: 5px solid " + accent + ";" if engine == "dark_investigative" else
+       f"background: {accent}; color: #0B1220; border-color: {accent};" if engine == "glass_bento" else
+       f"background: {accent}; color: #FFFFFF; transform: rotate(1.2deg) scale(1.06);" if engine == "paper_collage" else
+       f"background: {accent2}; color: #141619; transform: scale(1.08) rotate(-1.5deg);"}
     }}
     """
 
@@ -518,9 +547,12 @@ def build_video_html(beats, words, total, profile, title="", is_long=False):
         pose = beat.get("host_pose", "explain_open")
         kai = host.kai_svg(pose=pose, theme_mode=engine, accent=pal["accent"], accent2=pal["accent2"])
         trans = beat.get("transition", "slide_up")
+        smode = beat.get("scene_mode", "standard")
+        motif = beat.get("bg_motif", "clean")
         sections.append(
             f'<section class="scene" id="sc-{idx}" data-start="{beat["start"]:.4f}" data-end="{beat["end"]:.4f}" data-trans="{trans}">'
-            f'<div class="stage">{inner}</div>'
+            f'<div class="scene-motif motif-{motif}"></div>'
+            f'<div class="stage mode-{smode}">{inner}</div>'
             f'<div class="{host_cls}">{kai}</div>'
             f'</section>'
         )
