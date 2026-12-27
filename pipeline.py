@@ -1011,6 +1011,7 @@ def describe(script, source_name, marks):
 def video_keywords(script):
     """Search keywords (YouTube tags): the channel's topics plus the names and phrases in this video, so the right viewers find it."""
     base = [t.strip("#") for t in NICHE["tags"].split()]
+    lead = [script["search"]] if script.get("search") else []  # the exact phrase people search for goes first
     text = " ".join([script.get("title", ""), script.get("hook", ""), script.get("intro", "")] +
                     [s.get("headline", "") for s in script.get("stories", [])])
     known = ["OpenAI", "Anthropic", "Claude", "ChatGPT", "Gemini", "Google", "Nvidia", "Microsoft", "Copilot", "Meta", "Llama", "Apple",
@@ -1021,7 +1022,7 @@ def video_keywords(script):
     extra = {"ai": ["AI news", "AI news today", "artificial intelligence", "latest AI news", "AI updates", "tech news", "ChatGPT", "OpenAI"],
              "india": ["share market", "personal finance India", "mutual funds"]}.get(TRACK, [])
     tags, size = [], 0
-    for t in found + extra + base:
+    for t in lead + found + extra + base:
         t = t[:30]
         if t.lower() in {x.lower() for x in tags} or size + len(t) + 3 > 450:
             continue
@@ -1114,7 +1115,8 @@ def main_chameleon_ai(history, now, today, done, dry):
         print("chameleon long topic:", picked_topic["topic"])
         profile = ch_router.choose_style(picked_topic["topic"], picked_topic.get("angle", ""), style_log=style_log, is_long=True)
         prompt = ai_scripts.AI_EVERGREEN_LONG_PROMPT.format(
-            topic=picked_topic["topic"], angle=picked_topic.get("angle", ""), past=past_titles
+            topic=picked_topic["topic"], angle=picked_topic.get("angle", ""), past=past_titles,
+            search=picked_topic.get("search") or picked_topic["topic"],
         )
         script = None
         for attempt in range(4):
@@ -1122,6 +1124,7 @@ def main_chameleon_ai(history, now, today, done, dry):
             try:
                 ai_scripts.check_long(cand)
                 script = cand
+                script["search"] = picked_topic.get("search") or ""
                 break
             except Exception as e:
                 print(f"chameleon long quality gate retry {attempt + 1}: {e}")

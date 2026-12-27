@@ -742,11 +742,11 @@ def build_cover_html(main_text, sub_text, profile, is_long=False):
     padding: {"60px 72px" if is_long else "120px 64px 120px"};
     flex-direction: {"row" if is_long else "column"};
   }}
-  .left {{ {"width: 60%;" if is_long else "width: 100%; text-align: center;"} display: flex; flex-direction: column; gap: 28px; {"align-items:flex-start;" if is_long else "align-items:center;"} }}
-  .badge {{ background: {pal['accent']}; color: #141619; font-size: {"26px" if is_long else "38px"}; padding: 14px 32px; border-radius: 999px; letter-spacing: 2px; border: 4px solid #141619; }}
-  .main {{ font-size: {"96px" if is_long else "132px"}; line-height: 0.94; text-transform: uppercase; letter-spacing: -2px; }}
-  .sub {{ font-family: 'Liberation Sans','DejaVu Sans',sans-serif; font-weight: 900; font-size: {"38px" if is_long else "54px"}; color: {pal['accent2']}; }}
-  .kai {{ width: {"460px" if is_long else "740px"}; height: {"490px" if is_long else "785px"}; }}
+  .left {{ {"width: 63%;" if is_long else "width: 100%; text-align: center;"} display: flex; flex-direction: column; gap: 28px; {"align-items:flex-start;" if is_long else "align-items:center;"} }}
+  .badge {{ background: {pal['accent']}; color: #141619; font-size: {"22px" if is_long else "38px"}; padding: {"10px 26px" if is_long else "14px 32px"}; border-radius: 999px; letter-spacing: 2px; border: 4px solid #141619; }}
+  .main {{ font-size: {"124px" if is_long else "132px"}; line-height: 0.92; text-transform: uppercase; letter-spacing: -2px; }}
+  .sub {{ font-family: 'Liberation Sans','DejaVu Sans',sans-serif; font-weight: 900; font-size: {"54px" if is_long else "54px"}; color: {pal['accent2']}; }}
+  .kai {{ width: {"430px" if is_long else "740px"}; height: {"460px" if is_long else "785px"}; }}
   .kai svg {{ width: 100%; height: 100%; }}
 </style></head>
 <body>

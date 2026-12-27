@@ -157,30 +157,35 @@ Return JSON ONLY:
 RECENT TITLES (do not repeat pattern): {past}"""
 
 
-AI_EVERGREEN_LONG_PROMPT = """You write ONE ~6-minute PURE CONCEPTUAL documentary explainer for "Ur Daily AI" (host: KAI, a calm, sharp, authoritative tech analyst).
+AI_EVERGREEN_LONG_PROMPT = """You write ONE ~4-minute evergreen YouTube explainer for "Ur Daily AI" (host: KAI, a calm, sharp, friendly tech analyst). US audience, mostly adults, many students.
+SEARCH PHRASE (the exact words people type into YouTube): {search}
 TOPIC: {topic}
 CORE ANGLE: {angle}
 
-CRITICAL RULES:
-- This is a PURE CONCEPTUAL deep dive (zero random daily news stitching!).
-- NEVER spoil the final answer in the intro! Open a compelling unanswered question and peel back 3 escalating layers.
-- Zero hype clichés ("bombshell", "game-changer", "insane", "nobody mentions").
-- Zero invented statistics, fake studies, or unverified company rumors — use clear reasoning, structural mechanics, and vivid everyday analogies.
-- Calm, intelligent, conversational American English ("you", contractions, short crisp sentences).
+WHAT THIS VIDEO MUST DO: answer the search phrase clearly and keep people watching to the end. Viewers leave in the first 30 seconds and at every boring stretch, so the video is built from one hook and two re-hooks.
 
-EXACT 5-PART STRUCTURE (Total: 810-960 spoken words -> ~6 minutes at calm -3% pace):
-1. `intro` (55-80 words): Hook mystery/mistake + why the obvious answer fails + promise to reveal the real rule at the end (DO NOT give the verdict yet!).
-2. `layer_1` (175-215 words, headline <= 6 words): The surface mental model most people believe — and right at the end, pivot into `rehook_1`.
-3. `layer_2` (215-255 words, headline <= 6 words): Open with **Rehook 1** breaking Layer 1, then dive deep into the REAL mechanism underneath with one concrete analogy.
-4. `layer_3` (205-245 words, headline <= 6 words): Open with **Rehook 2** revealing the surprising hidden trade-off or failure mode + real-world consequences task by task.
-5. `final_answer` (120-160 words, headline <= 6 words): Open with **Rehook 3** narrowing to the decisive rule, then deliver the crisp, practical verdict framework and one thoughtful line (NO beg-for-subs speech).
+RULES:
+- Evergreen only: zero daily news, zero rumors, zero invented statistics, fake studies, prices, version numbers or benchmark scores. Use clear reasoning, how-it-works mechanics and everyday analogies. If you name products (ChatGPT, Gemini, Claude), describe lasting differences and say "it depends on the task" where it truly does.
+- Plain, warm, conversational American English: "you", contractions, short sentences, one idea per sentence.
+- Every part must give the viewer something concrete they can try or check today (one example per part).
+- Never say any of: bombshell, game-changer, insane, mind-blowing, nobody mentions, nobody talks about, like and subscribe, drop a comment, tell me in the comments, stay tuned.
 
-Also return `faq` (exactly 3 short Q&A pairs grounded strictly in the narration) for search description.
+STRUCTURE (total 560-640 spoken words, about 4 minutes):
+1. `intro` = THE HOOK (50-70 words). Sentence 1 (12 words or fewer) states the viewer's exact question or the surprising problem in the SEARCH PHRASE's words. Then the stake ("this decides whether..."), then promise the answer arrives at the end and name the 3 parts coming. Do NOT give the verdict yet.
+2. `layer_1` (120-150 words, headline 6 words or fewer): the common belief or simple model, with one example. The LAST sentence is a cliffhanger that opens a loop ("...but that rule breaks the moment you try X.").
+3. `layer_2` (140-170 words, headline 6 words or fewer): FIRST sentence is RE-HOOK 1: it breaks what part 1 taught and promises the real reason. Then the real mechanism with one everyday analogy and one example the viewer can try.
+4. `layer_3` (130-160 words, headline 6 words or fewer): FIRST sentence is RE-HOOK 2: a new twist, trade-off or mistake that most people make. Then what goes wrong and how to spot or avoid it.
+5. `answer` (95-125 words, headline 6 words or fewer): the clear verdict or simple decision rule that answers the SEARCH PHRASE in 2-3 sentences, a 3-step "do this today", then a closing line that echoes the first words of the hook so the video loops. End with ONE short side-picking question for viewers (not a request to subscribe).
+
+TITLE: 40-62 characters. It STARTS with the SEARCH PHRASE (or its most natural wording), then a short curiosity or benefit tail after a colon. No year, no ALL CAPS, no clickbait lies.
+THUMBNAIL TEXT: `thumb_main` = 2-3 huge words, 18 characters or fewer in total, a question or a claim (like "WHICH AI?" or "AI LIES?"). `thumb_sub` = 3 words or fewer, 22 characters or fewer.
+
+Also return `faq`: exactly 3 short question-and-answer pairs that repeat facts from the narration, written for the search description.
 
 Return JSON ONLY:
-{{"title":"45-66 chars, honest high-curiosity title","thumb_main":"2-3 words","thumb_sub":"2-4 words","intro":"","chapters":[{{"role":"layer_1","headline":"","is_rehook":false,"narration":""}},{{"role":"layer_2","headline":"","is_rehook":true,"narration":""}},{{"role":"layer_3","headline":"","is_rehook":true,"narration":""}},{{"role":"answer","headline":"","is_rehook":true,"narration":""}}],"faq":[{{"q":"","a":""}}]}}
+{{"title":"","thumb_main":"","thumb_sub":"","intro":"","chapters":[{{"role":"layer_1","headline":"","is_rehook":false,"narration":""}},{{"role":"layer_2","headline":"","is_rehook":true,"narration":""}},{{"role":"layer_3","headline":"","is_rehook":true,"narration":""}},{{"role":"answer","headline":"","is_rehook":false,"narration":""}}],"faq":[{{"q":"","a":""}}]}}
 
-RECENT TITLES (do not repeat pattern): {past}"""
+RECENT TITLES (do not repeat their pattern): {past}"""
 
 
 def check_short(script, source_item=None):
@@ -212,25 +217,34 @@ def check_short(script, source_item=None):
 
 
 def check_long(script):
-    """Automated internal quality gate for 6-min pure conceptual documentaries."""
+    """Quality gate for the ~4-minute evergreen explainers (one hook, two re-hooks)."""
     for k in ("title", "intro"):
         if not isinstance(script.get(k), str) or not script[k].strip():
             raise ValueError(f"missing {k}")
+    if not 25 <= len(script["title"]) <= 70:
+        raise ValueError(f"title length out of range ({len(script['title'])})")
+    for k, limit in (("thumb_main", 22), ("thumb_sub", 26)):
+        v = script.get(k)
+        if v is not None and (not isinstance(v, str) or len(v) > limit):
+            raise ValueError(f"{k} too long for a thumbnail (max {limit} characters)")
     chapters = script.get("chapters")
     if not isinstance(chapters, list) or len(chapters) != 4:
-        raise ValueError("long documentary must have exactly 4 chapters (layer_1, layer_2, layer_3, answer)")
+        raise ValueError("long video must have exactly 4 chapters (layer_1, layer_2, layer_3, answer)")
+    intro_w = len(script["intro"].split())
+    if not 35 <= intro_w <= 95:
+        raise ValueError(f"hook (intro) length out of range ({intro_w}; target 50-70)")
     all_text = [script["title"], script["intro"]]
-    total_w = len(script["intro"].split())
+    total_w = intro_w
     for ch in chapters:
         if not isinstance(ch, dict) or not ch.get("headline") or not ch.get("narration"):
             raise ValueError("chapter missing headline or narration")
         wc = len(ch["narration"].split())
-        if not 90 <= wc <= 340:
+        if not 60 <= wc <= 230:
             raise ValueError(f"chapter {ch.get('role')} length out of range ({wc})")
         total_w += wc
         all_text.append(ch["narration"])
-    if not 660 <= total_w <= 1180:
-        raise ValueError(f"long documentary word count out of range ({total_w}; target 810-960)")
+    if not 500 <= total_w <= 720:
+        raise ValueError(f"word count out of range ({total_w}; target 560-640 for about 4 minutes)")
     if BANNED_CLICHES.search(" ".join(all_text)):
         raise ValueError("long script contains banned cliche or beg CTA")
     return True
