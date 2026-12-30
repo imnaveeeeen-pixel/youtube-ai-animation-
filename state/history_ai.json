@@ -37,7 +37,8 @@
   "2026-12-25:evergreen",
   "2026-12-26:pm",
   "2026-12-27:pm",
-  "2026-12-28:pm"
+  "2026-12-28:pm",
+  "2026-12-30:am"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -76,7 +77,8 @@
   "https://www.theverge.com/ai-artificial-intelligence/1062640/openai-eim-1-model-testing-security-incident",
   "https://techcrunch.com/2026/12/26/study-finds-ai-chatbots-abandon-safe-medical-advice-when-users-push-back/",
   "https://www.wired.com/story/youll-need-to-update-your-phone-more-often-now/",
-  "https://techcrunch.com/2026/12/27/trump-warns-republicans-that-chip-export-bill-would-make-attack-on-taiwan-inevitable/"
+  "https://techcrunch.com/2026/12/27/trump-warns-republicans-that-chip-export-bill-would-make-attack-on-taiwan-inevitable/",
+  "https://www.theverge.com/tech/1063485/google-pixel-ai-removes-camera-coach-feature"
  ],
  "videos": [
   {
@@ -336,6 +338,12 @@
    "engine": "paper_collage",
    "palette": "newsprint_coral",
    "hook_archetype": "myth_break"
+  },
+  {
+   "id": "TTr1C0SIMxY",
+   "title": "Google Just Killed Pixel Camera Coach: What It Means For You",
+   "track": "ai",
+   "arm": "story"
   }
  ],
  "long_links": [
