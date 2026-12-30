@@ -4,10 +4,8 @@ on:
     # Runs after each normal window in America/New_York (works across both EST & EDT):
     # - 16:13 UTC (~11:13 AM EST / 12:13 PM EDT): checks AM Evergreen Short
     # - 23:19 UTC (~6:19 PM EST / 7:19 PM EDT): checks PM News Short
-    # - 21:07 UTC Tue & Fri (~4:07 PM EST / 5:07 PM EDT): checks 6-min Evergreen Documentary
     - cron: "13 16 * * *"
     - cron: "19 23 * * *"
-    - cron: "7 21 * * 2,5"
   workflow_dispatch:
 permissions:
   contents: read
@@ -109,21 +107,6 @@ jobs:
                       triggered += 1
               else:
                   print("PM News Short OK:", f"{today}:pm")
-
-          # 3) Check Tue (1) & Fri (4) 6-min Evergreen Documentary (after 4 PM ET / 21:00 UTC)
-          if now_et.weekday() in (1, 4) and now_et.hour >= 16:
-              eg_done = f"{today}:evergreen" in dates
-              if not eg_done:
-                  active, recent = active_or_recent_runs("ai-evergreen.yml", max_age_hours=4)
-                  if active:
-                      print("Long-form missing, but ai-evergreen.yml is already running/queued — skipping.")
-                  elif recent:
-                      print("Long-form missing, but a manual dispatch already ran in last 4h — skipping.")
-                  else:
-                      dispatch("ai-evergreen.yml")
-                      triggered += 1
-              else:
-                  print("Evergreen Documentary OK:", f"{today}:evergreen")
 
           print(f"Watchdog done. Triggered={triggered}")
           PY

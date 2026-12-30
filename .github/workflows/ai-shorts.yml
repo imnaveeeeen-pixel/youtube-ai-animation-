@@ -73,8 +73,7 @@ jobs:
         env:
           TRACK: ai
           FORMAT: short
-          CHAMELEON_STYLE: "1"
-          CHAMELEON_STRICT_DIRECTOR: "1"
+          CHAMELEON_STYLE: "0"  # normal AI Shorts (Chameleon engine switched off)
           SHORT_TYPE: ${{ inputs.short_type }}
           SLOT: ${{ inputs.slot }}
           PUBLISH_AT: ${{ inputs.publish_at }}

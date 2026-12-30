@@ -1,15 +1,6 @@
 name: ai-evergreen
 on:
-  schedule:
-    # Twice a week (Tuesday & Friday), public 2:00 PM New York time (19:00 UTC winter; 12:30 AM IST next day).
-    # Odd-minute backups ensure GitHub's free scheduler delivers both weekly documentaries cleanly.
-    - cron: "9 13 * * 2,5"    # early tries so the 4-minute video is ready well before 2 PM New York
-    - cron: "41 14 * * 2,5"
-    - cron: "17 16 * * 2,5"
-    - cron: "23 17 * * 2,5"
-    - cron: "11 18 * * 2,5"
-    - cron: "7 19 * * 2,5"
-    - cron: "19 20 * * 2,5"
+  # schedule stopped: long-format videos are paused (owner request, 30 Dec 2026). Run by hand only if wanted.
   workflow_dispatch:
 permissions:
   contents: write
@@ -60,8 +51,7 @@ jobs:
           TRACK: ai
           FORMAT: long
           MODE: evergreen
-          CHAMELEON_STYLE: "1"
-          CHAMELEON_STRICT_DIRECTOR: "1"
+          CHAMELEON_STYLE: "0"  # normal AI long video (Chameleon engine switched off)
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_AI || secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
