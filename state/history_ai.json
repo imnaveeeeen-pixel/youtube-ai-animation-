@@ -38,7 +38,8 @@
   "2026-12-26:pm",
   "2026-12-27:pm",
   "2026-12-28:pm",
-  "2026-12-30:am"
+  "2026-12-30:am",
+  "2026-12-30:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -78,7 +79,8 @@
   "https://techcrunch.com/2026/12/26/study-finds-ai-chatbots-abandon-safe-medical-advice-when-users-push-back/",
   "https://www.wired.com/story/youll-need-to-update-your-phone-more-often-now/",
   "https://techcrunch.com/2026/12/27/trump-warns-republicans-that-chip-export-bill-would-make-attack-on-taiwan-inevitable/",
-  "https://www.theverge.com/tech/1063485/google-pixel-ai-removes-camera-coach-feature"
+  "https://www.theverge.com/tech/1063485/google-pixel-ai-removes-camera-coach-feature",
+  "https://www.theverge.com/tech/1063534/google-gemini-hydrogen-carbon-ai-code-theft-fbi"
  ],
  "videos": [
   {
@@ -342,6 +344,12 @@
   {
    "id": "TTr1C0SIMxY",
    "title": "Google Just Killed Pixel Camera Coach: What It Means For You",
+   "track": "ai",
+   "arm": "story"
+  },
+  {
+   "id": "HaVw584zYdA",
+   "title": "Google Investigates Gemini Data Breach: Hackers Steal AI Models",
    "track": "ai",
    "arm": "story"
   }
