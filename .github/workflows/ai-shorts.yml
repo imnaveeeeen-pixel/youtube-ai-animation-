@@ -23,6 +23,8 @@ on:
         required: false
 permissions:
   contents: write
+env:
+  META_POSTING: "off"  # Instagram and Facebook posting stopped (30 Dec 2026). Change to "on" to resume.
 jobs:
   publish:
     concurrency: ai-channel  # only the making/uploading job holds this; the Instagram/Facebook wait below does not

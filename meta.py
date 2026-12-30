@@ -20,6 +20,11 @@ OUT = "meta_out"
 MAX_WAIT = 140 * 60  # matches workflow timeout (160 min) so IG/FB Story wait right until YT go-live
 
 
+def _paused():
+    """Kill switch: the workflows set META_POSTING=off to stop all Instagram and Facebook posting. Set it to on to resume."""
+    return os.getenv("META_POSTING", "on").strip().lower() == "off"
+
+
 def _check(r):
     if r.status_code >= 400:
         raise RuntimeError(f"{r.status_code} {r.text[:300]}")
@@ -99,6 +104,8 @@ def _try(name, fn):
 
 def queue(video, caption, publish_at, platforms=("fb", "ig"), title=None):
     """Called by pipeline.py after the YouTube upload: save the video, target platforms, and go-live time."""
+    if _paused():
+        return print("Instagram/Facebook posting is switched off (META_POSTING=off), skipping.")
     if not os.getenv("META_PAGE_TOKEN"):
         return print("Instagram/Facebook not set up yet, skipping.")
     os.makedirs(OUT, exist_ok=True)
@@ -109,6 +116,8 @@ def queue(video, caption, publish_at, platforms=("fb", "ig"), title=None):
 
 
 def post_pending():
+    if _paused():
+        return print("Instagram/Facebook posting is switched off (META_POSTING=off), skipping.")
     if not os.path.exists(f"{OUT}/job.json"):
         return print("Nothing queued for Instagram/Facebook.")
     token, page, ig = _ids()
