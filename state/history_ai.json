@@ -40,7 +40,8 @@
   "2026-12-28:pm",
   "2026-12-30:am",
   "2026-12-30:pm",
-  "2026-12-31:pm"
+  "2026-12-31:pm",
+  "2027-01-01:pm"
  ],
  "links": [
   "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch",
@@ -82,7 +83,8 @@
   "https://techcrunch.com/2026/12/27/trump-warns-republicans-that-chip-export-bill-would-make-attack-on-taiwan-inevitable/",
   "https://www.theverge.com/tech/1063485/google-pixel-ai-removes-camera-coach-feature",
   "https://www.theverge.com/tech/1063534/google-gemini-hydrogen-carbon-ai-code-theft-fbi",
-  "https://www.theverge.com/ai-artificial-intelligence/1063402/meta-ai-alexandr-wang-recording"
+  "https://www.theverge.com/ai-artificial-intelligence/1063402/meta-ai-alexandr-wang-recording",
+  "https://www.theverge.com/tech/1064085/plaud-data-breach-december-2026-ai-recorder"
  ],
  "videos": [
   {
@@ -358,6 +360,12 @@
   {
    "id": "2RzzJlYPga0",
    "title": "Meta AI Chief Wang Leaked Mocking Humans: Is Your Job Done?",
+   "track": "ai",
+   "arm": "myth"
+  },
+  {
+   "id": "ssLHmXSa7PE",
+   "title": "Plaud Voice Recorder Hack: Is Your Private Chat Stolen?",
    "track": "ai",
    "arm": "myth"
   }
